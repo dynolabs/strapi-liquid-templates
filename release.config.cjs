@@ -1,7 +1,7 @@
 /**
  * @type {import('semantic-release').GlobalConfig}
  */
-
 module.exports = {
-  branches: ['release', { name: 'main', prerelease: 'next' }],
+  // Releases are published from the `release` branch only (see .github/workflows/release.yml)
+  branches: ['release'],
 };
