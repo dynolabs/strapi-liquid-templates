@@ -1,46 +1,22 @@
 import type { Core } from '@strapi/strapi';
 
-import { validateCreateLiquidTemplateBody } from './validation/liquid-template';
+import { LIQUID_BASE_TEMPLATE_UID } from '../utils/constants';
+import { validateTemplateBody } from '../validation';
+import { assertUniqueReferenceId, createContentApiHelpers } from './utils';
 
-const LIQUID_BASE_TEMPLATE_MODEL_UID = 'plugin::liquid-templates.liquid-base-template';
+const { sanitizeOutput, sanitizeQuery, validateQuery } =
+  createContentApiHelpers(LIQUID_BASE_TEMPLATE_UID);
 
-const sanitizeOutput = async (data, ctx) => {
-  const schema = strapi.getModel(LIQUID_BASE_TEMPLATE_MODEL_UID);
-  const { auth } = ctx.state;
-
-  return strapi.contentAPI.sanitize.output(data, schema, { auth });
-};
-
-const validateQuery = async (ctx) => {
-  const schema = strapi.getModel(LIQUID_BASE_TEMPLATE_MODEL_UID);
-  const { auth } = ctx.state;
-
-  return strapi.contentAPI.validate.query(ctx.query, schema, { auth });
-};
-
-const sanitizeQuery = async (ctx) => {
-  const schema = strapi.getModel(LIQUID_BASE_TEMPLATE_MODEL_UID);
-  const { auth } = ctx.state;
-
-  return strapi.contentAPI.sanitize.query(ctx.query, schema, { auth });
-};
+const service = () => strapi.plugin('liquid-templates').service('liquidBaseTemplate');
 
 const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => ({
   async find(ctx) {
     await validateQuery(ctx);
+    const sanitizedQuery = await sanitizeQuery(ctx);
 
-    const sanitizedQueryParams = await sanitizeQuery(ctx);
+    const data = await service().find(sanitizedQuery);
 
-    let data = await strapi
-      .plugin('liquid-templates')
-      .service('liquidBaseTemplate')
-      .find(sanitizedQueryParams);
-
-    if (data) {
-      data = await sanitizeOutput(data, ctx);
-    }
-
-    ctx.body = data;
+    ctx.body = data ? await sanitizeOutput(data, ctx) : data;
   },
   async findOne(ctx) {
     const { id } = ctx.params;
@@ -48,83 +24,51 @@ const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => ({
     await validateQuery(ctx);
     const sanitizedQuery = await sanitizeQuery(ctx);
 
-    let data = await strapi
-      .plugin('liquid-templates')
-      .service('liquidBaseTemplate')
-      .findOne(id, sanitizedQuery);
+    const data = await service().findOne(id, sanitizedQuery);
 
-    if (data) {
-      data = await sanitizeOutput(data, ctx);
-      ctx.body = data;
-    } else {
+    if (!data) {
       return ctx.notFound();
     }
+
+    ctx.body = await sanitizeOutput(data, ctx);
   },
   async create(ctx) {
     const { body } = ctx.request;
 
-    try {
-      await validateCreateLiquidTemplateBody(body);
-    } catch (error) {
-      return ctx.badRequest(error);
-    }
+    await validateTemplateBody(body);
+    await assertUniqueReferenceId(strapi, LIQUID_BASE_TEMPLATE_UID, body.referenceId);
 
-    const count = await strapi
-      .plugin('liquid-templates')
-      .service('liquidBaseTemplate')
-      .count({ filters: { referenceId: { $eq: body.referenceId } } });
+    const data = await service().create({
+      referenceId: body.referenceId,
+      name: body.name,
+      bodyHtml: body.bodyHtml,
+    });
 
-    if (count > 0) {
-      return ctx.badRequest('Reference ID already exists');
-    }
-
-    let data = await strapi.plugin('liquid-templates').service('liquidBaseTemplate').create(body);
-
-    if (data) {
-      data = await sanitizeOutput(data, ctx);
-    }
-    ctx.created(data);
+    ctx.created(data ? await sanitizeOutput(data, ctx) : data);
   },
   async update(ctx) {
     const { id } = ctx.params;
     const { body } = ctx.request;
 
-    try {
-      await validateCreateLiquidTemplateBody(body);
-    } catch (error) {
-      return ctx.badRequest(error);
+    await validateTemplateBody(body);
+    await assertUniqueReferenceId(strapi, LIQUID_BASE_TEMPLATE_UID, body.referenceId, id);
+
+    const data = await service().update(id, {
+      referenceId: body.referenceId,
+      name: body.name,
+      bodyHtml: body.bodyHtml,
+    });
+
+    if (!data) {
+      return ctx.notFound();
     }
 
-    const templates = await strapi
-      .plugin('liquid-templates')
-      .service('liquidBaseTemplate')
-      .find({ filters: { referenceId: { $eq: body.referenceId } } });
-
-    if (templates.length > 1) {
-      return ctx.badRequest('Reference ID already exists');
-    }
-
-    if (templates.length === 1 && String(templates[0].id) !== id) {
-      return ctx.badRequest('Reference ID already exists');
-    }
-
-    let data = await strapi
-      .plugin('liquid-templates')
-      .service('liquidBaseTemplate')
-      .update(id, body);
-
-    if (data) {
-      data = await sanitizeOutput(data, ctx);
-    }
-
-    ctx.body = data;
+    ctx.body = await sanitizeOutput(data, ctx);
   },
   async delete(ctx) {
     const { id } = ctx.params;
 
-    const data = await strapi.plugin('liquid-templates').service('liquidBaseTemplate').delete(id);
-
-    ctx.body = data;
+    ctx.body = await service().delete(id);
   },
 });
 
