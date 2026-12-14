@@ -72,7 +72,7 @@ const email = ({ strapi }: { strapi: Core.Strapi }) => ({
     await emailSchema.validate({ template, options });
 
     // Fetch the liquid template by referenceId
-    const liquidTemplate = await strapi
+    const liquidTemplate = await strapi.db
       .query(LIQUID_TEMPLATE_MODEL_UID)
       .findOne({ where: { referenceId: template.referenceId }, populate: ['baseTemplate'] });
 
