@@ -1,3 +1,10 @@
+import { ACTIONS } from '../../utils/constants';
+
+const can = (action: keyof typeof ACTIONS) => ({
+  name: 'admin::hasPermissions',
+  config: { actions: [ACTIONS[action]] },
+});
+
 export default {
   type: 'admin',
   routes: [
@@ -6,7 +13,7 @@ export default {
       path: '/base-templates',
       handler: 'liquidBaseTemplate.find',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -14,7 +21,7 @@ export default {
       path: '/base-templates',
       handler: 'liquidBaseTemplate.create',
       config: {
-        policies: ['admin'],
+        policies: [can('create')],
       },
     },
     {
@@ -22,7 +29,7 @@ export default {
       path: '/base-templates/:id',
       handler: 'liquidBaseTemplate.findOne',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -30,7 +37,7 @@ export default {
       path: '/base-templates/:id',
       handler: 'liquidBaseTemplate.update',
       config: {
-        policies: ['admin'],
+        policies: [can('update')],
       },
     },
     {
@@ -38,7 +45,7 @@ export default {
       path: '/base-templates/:id',
       handler: 'liquidBaseTemplate.delete',
       config: {
-        policies: ['admin'],
+        policies: [can('delete')],
       },
     },
     {
@@ -46,7 +53,7 @@ export default {
       path: '/',
       handler: 'liquidTemplate.find',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -54,7 +61,7 @@ export default {
       path: '/',
       handler: 'liquidTemplate.create',
       config: {
-        policies: ['admin'],
+        policies: [can('create')],
       },
     },
     {
@@ -62,7 +69,7 @@ export default {
       path: '/count',
       handler: 'liquidTemplate.count',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -70,7 +77,7 @@ export default {
       path: '/:id',
       handler: 'liquidTemplate.findOne',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -78,7 +85,7 @@ export default {
       path: '/:id',
       handler: 'liquidTemplate.update',
       config: {
-        policies: ['admin'],
+        policies: [can('update')],
       },
     },
     {
@@ -86,7 +93,7 @@ export default {
       path: '/:id',
       handler: 'liquidTemplate.delete',
       config: {
-        policies: ['admin'],
+        policies: [can('delete')],
       },
     },
     {
@@ -94,7 +101,7 @@ export default {
       path: '/html',
       handler: 'liquidTemplate.getHtmlTemplate',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -102,7 +109,7 @@ export default {
       path: '/send-email',
       handler: 'liquidTemplate.sendEmail',
       config: {
-        policies: ['admin'],
+        policies: [can('send')],
       },
     },
     {
@@ -110,7 +117,7 @@ export default {
       path: '/core-templates/:id',
       handler: 'coreTemplate.findOne',
       config: {
-        policies: ['admin'],
+        policies: [can('read')],
       },
     },
     {
@@ -118,7 +125,7 @@ export default {
       path: '/core-templates/:id',
       handler: 'coreTemplate.update',
       config: {
-        policies: ['admin'],
+        policies: [can('update')],
       },
     },
   ],

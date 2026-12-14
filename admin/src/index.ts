@@ -3,6 +3,7 @@ import { PLUGIN_ID } from './pluginId';
 import { Initializer } from './components/Initializer';
 import { PluginIcon } from './components/PluginIcon';
 import { prefixPluginTranslations } from './utils/prefixPluginTranslations';
+import { PERMISSIONS } from './permissions';
 
 export default {
   register(app: any) {
@@ -11,8 +12,9 @@ export default {
       icon: PluginIcon,
       intlLabel: {
         id: getTranslation('plugin.name'),
-        defaultMessage: PLUGIN_ID,
+        defaultMessage: 'Liquid Email Templates',
       },
+      permissions: PERMISSIONS.read,
       Component: async () => {
         const { App } = await import('./pages/App');
 

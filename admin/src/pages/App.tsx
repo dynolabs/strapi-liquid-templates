@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { Page } from '@strapi/strapi/admin';
 
+import { PERMISSIONS } from '../permissions';
+
 import { CoreTemplateList } from './CoreTemplateList';
 import { CreateTemplatePage } from './CreateTemplatePage';
 import { EditTemplatePage } from './EditTemplatePage';
@@ -13,14 +15,16 @@ const queryClient = new QueryClient();
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <Routes>
-        <Route index element={<Navigate to="templates/base" />} />
-        <Route path="templates/core" element={<CoreTemplateList />} />
-        <Route path="templates/:type" element={<TemplateList />} />
-        <Route path="templates/:type/new" element={<CreateTemplatePage />} />
-        <Route path="templates/:type/:templateId" element={<EditTemplatePage />} />
-        <Route path="*" element={<Page.Error />} />
-      </Routes>
+      <Page.Protect permissions={PERMISSIONS.read}>
+        <Routes>
+          <Route index element={<Navigate to="templates/base" />} />
+          <Route path="templates/core" element={<CoreTemplateList />} />
+          <Route path="templates/:type" element={<TemplateList />} />
+          <Route path="templates/:type/new" element={<CreateTemplatePage />} />
+          <Route path="templates/:type/:templateId" element={<EditTemplatePage />} />
+          <Route path="*" element={<Page.Error />} />
+        </Routes>
+      </Page.Protect>
     </QueryClientProvider>
   );
 };

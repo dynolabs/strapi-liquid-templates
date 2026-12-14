@@ -5,9 +5,11 @@ import {
 } from "@strapi/design-system";
 
 import { PLUGIN_ID } from "../../pluginId";
-import { getMessage } from "../../utils/getMessage";
+import { useMessage } from "../../hooks/useMessage";
 
 const SideNavBar = () => {
+  const getMessage = useMessage();
+
   const LINKS = [
     {
       id: 1,
@@ -27,7 +29,7 @@ const SideNavBar = () => {
   ];
 
   return (
-    <SubNav aria-label="Side navbar">
+    <SubNav aria-label={getMessage('label.templateTypes')}>
       <SubNavHeader label={getMessage('plugin.name')} />
       <SubNavSections>
         <SubNavSection label={getMessage('label.templateTypes')}>

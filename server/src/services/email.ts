@@ -1,115 +1,124 @@
 import type { Core } from '@strapi/strapi';
-import { yup } from '@strapi/utils';
-import { htmlToText } from 'html-to-text';
+import { errors } from '@strapi/utils';
 import { decode } from 'html-entities';
-import { generateHtmlTemplate } from './utils/generateHtmlTemplate';
+import { htmlToText } from 'html-to-text';
 
-const LIQUID_TEMPLATE_MODEL_UID = 'plugin::liquid-templates.liquid-template';
+import { LIQUID_TEMPLATE_UID } from '../utils/constants';
+import {
+  parseTemplateData,
+  renderString,
+  renderTemplate,
+  TemplateDataError,
+  type TTemplateData,
+} from '../utils/render';
+import { validateEmailOptions, validateEmailTemplate } from '../validation';
+
+type TAddress = string | string[];
 
 type TEmailOptions = {
-  to: string | string[];
+  to: TAddress;
+  cc?: TAddress;
+  bcc?: TAddress;
   from?: string;
-  replyTo?: string;
-  [key: string]: any;
+  replyTo?: TAddress;
+  [key: string]: unknown;
 };
 
 type TEmailTemplate = {
   referenceId: string;
+  /** Overrides the template's subject. Liquid variables are rendered. */
   subject?: string;
-  text?: string;
-  html?: string;
 };
 
-type TEmailData = {
-  [key: string]: any;
+type TRenderedEmail = {
+  subject: string;
+  html: string;
+  text: string;
 };
 
-// Yup schema for validating email options
-const emailOptionsSchema = yup.object().shape({
-  to: yup.lazy((value) =>
-    Array.isArray(value)
-      ? yup.array().of(yup.string().email('Invalid "to" email address'))
-      : yup.string().email('Invalid "to" email address')
-  ),
-  from: yup.string().email('Invalid "from" email address'),
-  replyTo: yup.string().email('Invalid "replyTo" email address'),
-  // You can extend this schema with other options as needed
-  attachment: yup.mixed().notRequired(),
-  attachments: yup.mixed().notRequired(),
-  headers: yup.mixed().notRequired(),
-});
+const email = ({ strapi }: { strapi: Core.Strapi }) => {
+  const parseData = (data?: string | TTemplateData | null) => {
+    try {
+      return parseTemplateData(data);
+    } catch (error) {
+      if (error instanceof TemplateDataError) {
+        throw new errors.ValidationError(error.message);
+      }
+      throw error;
+    }
+  };
 
-// Yup schema for validating email template
-const emailTemplateSchema = yup.object().shape({
-  referenceId: yup
-    .string()
-    .required()
-    .matches(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-  subject: yup.string().notRequired(),
-  text: yup.string().notRequired(),
-  html: yup.string().notRequired(),
-});
-
-const emailSchema = yup.object().shape({
-  template: emailTemplateSchema.required(),
-  options: emailOptionsSchema.required(),
-});
-
-const email = ({ strapi }: { strapi: Core.Strapi }) => ({
   /**
-   * fill subject, text and html using lodash template
-   * @param {object} options - to, from and replyto...
-   * @param {object} template - object containing attributes to fill
-   * @param {object} data - data used to fill the template
-   * @returns Promise<{ subject, text, subject }>
+   * Renders a custom template's subject, HTML and text with the given data.
    */
-
-  sendLiquidEmail: async (
-    options: TEmailOptions,
+  const renderLiquidEmail = async (
     template: TEmailTemplate,
-    data: string | TEmailData
-  ) => {
-    await emailSchema.validate({ template, options });
+    data?: string | TTemplateData | null
+  ): Promise<TRenderedEmail> => {
+    await validateEmailTemplate(template);
 
-    // Fetch the liquid template by referenceId
     const liquidTemplate = await strapi.db
-      .query(LIQUID_TEMPLATE_MODEL_UID)
+      .query(LIQUID_TEMPLATE_UID)
       .findOne({ where: { referenceId: template.referenceId }, populate: ['baseTemplate'] });
 
     if (!liquidTemplate) {
-      throw new Error(`Liquid template with referenceId "${template.referenceId}" not found`);
+      throw new errors.NotFoundError(
+        `Liquid template with referenceId "${template.referenceId}" not found`
+      );
     }
 
-    const { bodyHtml, subject, baseTemplate } = liquidTemplate;
+    const variables = parseData(data);
 
-    // Get the base template
-    const htmlTemplate = await generateHtmlTemplate({
-      template: bodyHtml,
-      baseTemplate: baseTemplate,
-      sampleData: data,
+    const html = await renderTemplate({
+      template: liquidTemplate.bodyHtml ?? '',
+      baseTemplate: liquidTemplate.baseTemplate,
+      data: variables,
     });
 
-    let bodyText = liquidTemplate.bodyText;
+    const subject = decode(
+      (await renderString(template.subject || liquidTemplate.subject, variables)).trim()
+    );
 
-    // Fallback to plain text if bodyHtml exists but bodyText is empty
-    if ((!bodyText || !bodyText.length) && bodyHtml && bodyHtml.length) {
-      bodyText = htmlToText(htmlTemplate, {
-        wordwrap: 130,
-        trimEmptyLines: true,
-        uppercaseHeadings: false,
-      });
-    }
+    // Use the template's plain-text body when there is one, otherwise derive it from the HTML
+    const text = liquidTemplate.bodyText
+      ? decode(await renderString(liquidTemplate.bodyText, variables))
+      : htmlToText(html, {
+          wordwrap: 130,
+          trimEmptyLines: true,
+          uppercaseHeadings: false,
+        });
 
-    const emailTemplate = {
-      ...template,
-      subject: decode(template.subject || subject || 'No Subject'),
-      html: decode(htmlTemplate),
-      text: decode(bodyText),
+    return {
+      subject: subject || 'No Subject',
+      html,
+      text,
     };
+  };
 
-    // Send email
-    return strapi.plugin('email').provider.send({ ...options, ...emailTemplate });
-  },
-});
+  return {
+    renderLiquidEmail,
+
+    /**
+     * Renders a custom template and sends it with the email plugin.
+     * @param options - to, cc, bcc, from, replyTo, attachments…
+     * @param template - `referenceId` of the template, and an optional `subject` override
+     * @param data - variables used in the subject, HTML and text (object or JSON string)
+     */
+    async sendLiquidEmail(
+      options: TEmailOptions,
+      template: TEmailTemplate,
+      data?: string | TTemplateData | null
+    ) {
+      await validateEmailOptions(options);
+
+      const rendered = await renderLiquidEmail(template, data);
+
+      return strapi
+        .plugin('email')
+        .service('email')
+        .send({ ...options, ...rendered });
+    },
+  };
+};
 
 export { email };

@@ -18,12 +18,13 @@ import { BackButton, Layouts } from '@strapi/strapi/admin';
 
 import { SideNavBar } from '../components/SideNavBar';
 import { PLUGIN_ID } from '../pluginId';
-import { getMessage } from '../utils/getMessage';
+import { useMessage } from '../hooks/useMessage';
 
 const getUrl = (to: string) => (to ? `/plugins/${PLUGIN_ID}/${to}` : `/plugins/${PLUGIN_ID}`);
 
 const CoreTemplateList = () => {
   const navigate = useNavigate();
+  const getMessage = useMessage();
 
   const tableHeaders = [{ name: getMessage('table.name'), value: 'name' }];
 
@@ -65,7 +66,7 @@ const CoreTemplateList = () => {
             </Thead>
 
             <Tbody>
-              {emailTemplates?.map((emailTemplate, index) => (
+              {emailTemplates.map((emailTemplate) => (
                 <Tr key={emailTemplate.id}>
                   <Td>
                     <Typography textColor="neutral800">{emailTemplate.name}</Typography>

@@ -28,9 +28,11 @@ import {
   useAPIErrorHandler,
   useFetchClient,
   useNotification,
+  useRBAC,
 } from '@strapi/strapi/admin';
 
 import { SideNavBar } from '../components/SideNavBar';
+import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
 import { getTranslation } from '../utils/getTranslation';
 import { EmptyStateLayout } from '@strapi/design-system';
@@ -77,6 +79,9 @@ const TemplateList = () => {
   const [templateToDelete, setTemplateToDelete] = useState<number | null>(null);
 
   const { type } = useParams();
+  const {
+    allowedActions: { canCreate, canDelete },
+  } = useRBAC({ create: PERMISSIONS.create, delete: PERMISSIONS.delete });
 
   const getMessage = (id: string) => formatMessage({ id: getTranslation(id) });
 
@@ -113,7 +118,7 @@ const TemplateList = () => {
     onError(error) {
       toggleNotification({
         type: 'danger',
-        message: getMessage('notification.error'),
+        message: formatAPIError(error as FetchError),
       });
     },
   });
@@ -163,9 +168,14 @@ const TemplateList = () => {
           title={getMessage(getPageTitleId(type))}
           navigationAction={<BackButton disabled={false} />}
           primaryAction={
-            <Button startIcon={<Plus />} onClick={() => navigate(getUrl(`templates/${type}/new`))}>
-              {getMessage('label.newTemplate')}
-            </Button>
+            canCreate && (
+              <Button
+                startIcon={<Plus />}
+                onClick={() => navigate(getUrl(`templates/${type}/new`))}
+              >
+                {getMessage('label.newTemplate')}
+              </Button>
+            )
           }
         />
 
@@ -197,6 +207,7 @@ const TemplateList = () => {
                       shadow="none"
                       icon={<EmptyDocuments width="16rem" />}
                       action={
+                        canCreate && (
                         <Button
                           tag={Link}
                           startIcon={<Plus />}
@@ -207,6 +218,7 @@ const TemplateList = () => {
                         >
                           {getMessage('label.newTemplate')}
                         </Button>
+                        )
                       }
                     />
                   </Td>
@@ -238,13 +250,15 @@ const TemplateList = () => {
                           <Pencil />
                         </IconButton>
 
-                        <IconButton
-                          label={getMessage('label.delete')}
-                          onClick={() => handleShowConfirmDelete(emailTemplate.id)}
-                          variant="ghost"
-                        >
-                          <Trash />
-                        </IconButton>
+                        {canDelete && (
+                          <IconButton
+                            label={getMessage('label.delete')}
+                            onClick={() => handleShowConfirmDelete(emailTemplate.id)}
+                            variant="ghost"
+                          >
+                            <Trash />
+                          </IconButton>
+                        )}
                       </Flex>
                     </Td>
                   </Tr>
