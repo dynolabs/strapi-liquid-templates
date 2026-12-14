@@ -15,7 +15,7 @@
     }
   },
   "options": {
-    "draftAndPublish": true
+    "draftAndPublish": false
   },
   "attributes": {
     "referenceId": {

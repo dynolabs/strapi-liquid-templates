@@ -1,5 +1,1 @@
-import admin from './admin';
-
-export default {
-  admin,
-};
+export default {};
