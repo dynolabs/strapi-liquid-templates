@@ -9,7 +9,7 @@
 <p align="center">Plugin for design and manage <a href="https://liquidjs.com">liquidjs</a> email templates in <a href="https://strapi.io/" target="_blank">Strapi</a>.</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/strapi-bootstrap-icons">
+  <a href="https://www.npmjs.com/package/strapi-liquid-templates">
     <img src="https://img.shields.io/npm/v/strapi-liquid-templates" alt="Version">
     <img src="https://img.shields.io/npm/l/strapi-liquid-templates" alt="License">
   </a>
@@ -42,6 +42,19 @@ yarn add strapi-liquid-templates
 ### 1. Base Templates
 
 Base Templates are the layout templates which can be used with your custom templates or core templates.
+
+Put a `{% block content %}{% endblock %}` (or an unnamed `{% block %}{% endblock %}`) where the email body should go:
+
+```liquid
+<html>
+  <body>
+    <header>ACME</header>
+    {% block content %}{% endblock %}
+  </body>
+</html>
+```
+
+When a template selects a base template, its body is placed in that block. You can also choose the layout yourself with `{% layout "<base reference id>" %}` and your own `{% block %}` tags.
 
 ### How to Create a Base Template
 
@@ -98,9 +111,25 @@ Click the template you want to edit, and fill the required details for your core
 
 Once you're done with it, press on `Save` to save your core template.
 
+Core templates are sent by the users-permissions plugin, which fills in its own variables: `URL`, `SERVER_URL`, `ADMIN_URL`, `USER` and `CODE` (email confirmation) or `TOKEN` (reset password). Write them as `{{ URL }}` or `{{ USER.email }}`. Everything else (Liquid tags, filters, the base template) is rendered when you save the template. Editing or deleting a base template updates the core templates that use it.
+
 ### How to Test
 
 Request a password reset for a user which was created under User collection type.
+
+## Permissions
+
+The plugin registers these admin permissions under **Settings → Roles → Plugins → Liquid Email Templates**:
+
+| Permission | Allows |
+| --- | --- |
+| Read templates | Opening the plugin, listing templates and the preview |
+| Create templates | Creating base and custom templates |
+| Update templates | Editing base, custom and core templates |
+| Delete templates | Deleting base and custom templates |
+| Send emails | The `send-email` admin route |
+
+Super admins have all of them. Earlier versions only allowed super admins.
 
 ## Send Emails Programmatically
 
@@ -149,12 +178,11 @@ export default {
           {
             // required - Reference Id defined in the custom template (won't change on import)
             referenceId: 'account-approved',
-            // If provided here will override the template's subject.
-            // Variables can be included as `Congratulations {{ USER.firstName }}! Your Account has been approved!`
-            subject: `Account Approved`,
+            // Optional - overrides the template's subject. Liquid variables work here too:
+            subject: 'Congratulations {{ USER.firstName }}! Your account has been approved!',
           },
           {
-            // this object must include all variables you're using in your email template
+            // the variables used in the subject, HTML body and text body (an object or a JSON string)
             USER: { firstName: 'John', lastName: 'Doe' },
           }
         );
@@ -166,11 +194,15 @@ export default {
 };
 ```
 
+The subject, the HTML body and the text body are all rendered with Liquid. When a template has no text body, one is generated from the rendered HTML. The email is sent through Strapi's email plugin, so its `defaultFrom` and `defaultReplyTo` settings apply. Values are output as they are: use Liquid's `escape` filter (`{{ USER.firstName | escape }}`) for values that may contain HTML.
+
+To render without sending, use `renderLiquidEmail(template, data)`, which returns `{ subject, html, text }`.
+
 ## 👍 Contribute
 
 If you want to say **Thank You** and/or support the active development of `Strapi Liquid Email Templates`:
 
-1. Add a [GitHub Star](https://github.com/Dulajdeshan/strapi-liquid-templates/stargazers) to the project.
+1. Add a [GitHub Star](https://github.com/dynolabs/strapi-liquid-templates/stargazers) to the project.
 2. Support the project by donating a [cup of coffee](https://buymeacoff.ee/dulajdeshan).
 
 ## 🧾 License
