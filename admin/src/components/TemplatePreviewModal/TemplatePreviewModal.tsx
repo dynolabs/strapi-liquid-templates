@@ -6,7 +6,8 @@ import styled from "styled-components";
 
 import { Button, Flex, Modal, Tabs } from "@strapi/design-system";
 
-import { getMessage } from "../../utils/getMessage";
+import { useMessage } from "../../hooks/useMessage";
+import { PreviewFrame } from "../PreviewFrame";
 
 const ModalContent = styled(Modal.Content)`
   max-width: inherit;
@@ -32,6 +33,8 @@ type TProps = {
 };
 
 const TemplatePreviewModal = ({ isOpen, content, onToggle }: Readonly<TProps>) => {
+  const getMessage = useMessage();
+
   return (
     <Modal.Root open={isOpen} onOpenChange={onToggle}>
       <ModalContent>
@@ -40,21 +43,19 @@ const TemplatePreviewModal = ({ isOpen, content, onToggle }: Readonly<TProps>) =
         </Modal.Header>
         <ModalBody id="modal-body">
           <Tabs.Root defaultValue="desktop" variant="simple">
-            <Tabs.List aria-label="Device Preview">
-              <Tabs.Trigger value="desktop">Desktop</Tabs.Trigger>
-              <Tabs.Trigger value="mobile">Mobile</Tabs.Trigger>
+            <Tabs.List aria-label={getMessage("label.previewDevices")}>
+              <Tabs.Trigger value="desktop">{getMessage("label.desktop")}</Tabs.Trigger>
+              <Tabs.Trigger value="mobile">{getMessage("label.mobile")}</Tabs.Trigger>
             </Tabs.List>
 
             <Tabs.Content value="desktop">
               <Flex justifyContent="center" alignItems="center">
                 <DeviceFrameset device="MacBook Pro">
-                  <iframe
-                    srcDoc={content}
+                  <PreviewFrame
+                    html={content}
+                    title={getMessage("label.templatePreview")}
                     height="100%"
                     width="100%"
-                    style={{
-                      border: 'none',
-                    }}
                   />
                 </DeviceFrameset>
               </Flex>
@@ -63,13 +64,11 @@ const TemplatePreviewModal = ({ isOpen, content, onToggle }: Readonly<TProps>) =
             <Tabs.Content value="mobile">
               <Flex justifyContent="center" alignItems="center">
                 <DeviceFrameset device="iPhone 4s" color="silver">
-                  <iframe
-                    srcDoc={content}
+                  <PreviewFrame
+                    html={content}
+                    title={getMessage("label.templatePreview")}
                     height="100%"
                     width="100%"
-                    style={{
-                      border: 'none',
-                    }}
                   />
                 </DeviceFrameset>
               </Flex>
@@ -78,7 +77,7 @@ const TemplatePreviewModal = ({ isOpen, content, onToggle }: Readonly<TProps>) =
         </ModalBody>
         <Modal.Footer>
           <Modal.Close>
-            <Button variant="tertiary">Cancel</Button>
+            <Button variant="tertiary">{getMessage("label.close")}</Button>
           </Modal.Close>
         </Modal.Footer>
       </ModalContent>
