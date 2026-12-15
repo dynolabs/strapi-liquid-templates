@@ -1,8 +1,14 @@
 import type { Core } from '@strapi/strapi';
 import { errors } from '@strapi/utils';
 
-import { LIQUID_BASE_TEMPLATE_UID } from '../utils/constants';
-import { renderString, renderTemplate, type TBaseTemplate } from '../utils/render';
+import { LIQUID_BASE_TEMPLATE_UID, PLUGIN_ID } from '../utils/constants';
+import {
+  renderString,
+  renderTemplate,
+  type TBaseTemplate,
+  type TRenderOptions,
+} from '../utils/render';
+import type { TExtensionsService } from './extensions';
 
 const CORE_TEMPLATE_MAPPER = {
   email_confirmation: {
@@ -71,16 +77,53 @@ const coreTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
     return strapi.db.query(LIQUID_BASE_TEMPLATE_UID).findOne({ where: { id } });
   };
 
-  const renderMessage = (bodyHtml: string, baseTemplate: TBaseTemplate | null) =>
+  const extensions = (): TExtensionsService =>
+    strapi.plugin(PLUGIN_ID).service('extensions') as TExtensionsService;
+
+  const renderMessage = (
+    bodyHtml: string,
+    baseTemplate: TBaseTemplate | null,
+    options: TRenderOptions
+  ) =>
     renderTemplate({
       template: toLodashVariables(bodyHtml),
       baseTemplate: baseTemplate
         ? { ...baseTemplate, bodyHtml: toLodashVariables(baseTemplate.bodyHtml ?? '') }
         : null,
+      ...options,
     });
 
-  const renderSubject = async (subject: string) =>
-    (await renderString(toLodashVariables(subject))).trim();
+  const renderSubject = async (subject: string, options: TRenderOptions) =>
+    (await renderString(toLodashVariables(subject), {}, options)).trim();
+
+  type TCoreTemplates = Awaited<ReturnType<typeof getEmailTemplates>>;
+
+  /**
+   * Re-renders one core template's stored message from its Liquid body, in place.
+   * Returns false when the key has no template.
+   */
+  const rerender = async (
+    key: TCoreTemplateKey,
+    coreTemplates: TCoreTemplates,
+    baseTemplate: TBaseTemplate | null,
+    options: TRenderOptions
+  ) => {
+    const coreTemplate = coreTemplates[key];
+    if (!coreTemplate) return false;
+
+    const { baseTemplate: _legacyCopy, ...templateOptions } = coreTemplate.options ?? {};
+    const bodyHtml = templateOptions.bodyHtml ?? toLiquidVariables(templateOptions.message ?? '');
+
+    coreTemplates[key] = {
+      ...coreTemplate,
+      options: {
+        ...templateOptions,
+        message: await renderMessage(bodyHtml, baseTemplate, options),
+        baseTemplateId: (baseTemplate as { id?: number } | null)?.id ?? null,
+      },
+    };
+    return true;
+  };
 
   return {
     async findOne(key: string) {
@@ -117,6 +160,7 @@ const coreTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
       }
 
       const { baseTemplate: _legacyCopy, ...options } = coreTemplates[key].options ?? {};
+      const renderOptions = await extensions().getRenderOptions();
 
       await getStore().set({
         key: 'email',
@@ -127,8 +171,10 @@ const coreTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
             options: {
               ...options,
               // An empty subject keeps the current one: users-permissions needs a subject
-              object: data.subject ? await renderSubject(data.subject) : (options.object ?? ''),
-              message: await renderMessage(data.bodyHtml, baseTemplate),
+              object: data.subject
+                ? await renderSubject(data.subject, renderOptions)
+                : (options.object ?? ''),
+              message: await renderMessage(data.bodyHtml, baseTemplate, renderOptions),
               bodyHtml: data.bodyHtml,
               sampleData: data.sampleData ?? null,
               baseTemplateId: baseTemplate?.id ?? null,
@@ -137,7 +183,16 @@ const coreTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
         },
       });
 
-      return this.findOne(key);
+      const updated = await this.findOne(key);
+
+      await extensions().emitTemplateSaved({
+        type: 'core',
+        action: 'update',
+        referenceId: CORE_TEMPLATE_MAPPER[key].referenceId,
+        record: updated ?? {},
+      });
+
+      return updated;
     },
 
     /**
@@ -147,27 +202,43 @@ const coreTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
     async refreshBaseTemplate(baseTemplateId: number | string) {
       const coreTemplates = await getEmailTemplates();
       const baseTemplate = await findBaseTemplate(baseTemplateId);
+      const options = await extensions().getRenderOptions();
       let changed = false;
 
-      for (const key of Object.keys(CORE_TEMPLATE_MAPPER)) {
-        const coreTemplate = coreTemplates[key];
-        const { baseTemplate: _legacyCopy, ...options } = coreTemplate?.options ?? {};
+      for (const key of Object.keys(CORE_TEMPLATE_MAPPER) as TCoreTemplateKey[]) {
+        const templateOptions = coreTemplates[key]?.options ?? {};
+        if (String(getBaseTemplateId(templateOptions)) !== String(baseTemplateId)) continue;
 
-        if (!coreTemplate || String(getBaseTemplateId(coreTemplate.options ?? {})) !== String(baseTemplateId)) {
-          continue;
+        changed = (await rerender(key, coreTemplates, baseTemplate, options)) || changed;
+      }
+
+      if (changed) {
+        await getStore().set({ key: 'email', value: coreTemplates });
+      }
+    },
+
+    /**
+     * Re-renders both core templates with their current base template and the
+     * extensions' templates. Call it after templates returned by an extension's
+     * `resolveTemplates` change (core templates are rendered when saved).
+     * Subjects are not re-rendered: only their rendered text is stored.
+     */
+    async refreshAll() {
+      const coreTemplates = await getEmailTemplates();
+      const options = await extensions().getRenderOptions();
+      let changed = false;
+
+      for (const key of Object.keys(CORE_TEMPLATE_MAPPER) as TCoreTemplateKey[]) {
+        try {
+          const baseTemplate = await findBaseTemplate(
+            getBaseTemplateId(coreTemplates[key]?.options ?? {})
+          );
+          changed = (await rerender(key, coreTemplates, baseTemplate, options)) || changed;
+        } catch (error) {
+          strapi.log.error(
+            `[${PLUGIN_ID}] Could not refresh core template ${key}: ${(error as Error).message}`
+          );
         }
-
-        const bodyHtml = options.bodyHtml ?? toLiquidVariables(options.message ?? '');
-
-        coreTemplates[key] = {
-          ...coreTemplate,
-          options: {
-            ...options,
-            message: await renderMessage(bodyHtml, baseTemplate),
-            baseTemplateId: baseTemplate?.id ?? null,
-          },
-        };
-        changed = true;
       }
 
       if (changed) {

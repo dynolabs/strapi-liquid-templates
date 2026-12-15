@@ -17,6 +17,8 @@ import {
   type TTemplateFormValues,
   type TTemplateType,
 } from '../components/TemplateForm';
+import type { TEditTemplateActionProps } from '../extensions';
+import { useInjectedComponents } from '../hooks/useInjectedComponents';
 import { useMessage } from '../hooks/useMessage';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
@@ -73,6 +75,10 @@ const EditTemplatePage = () => {
   const {
     allowedActions: { canUpdate },
   } = useRBAC(PERMISSIONS.update);
+  const injectedActions = useInjectedComponents<TEditTemplateActionProps>(
+    'editTemplate',
+    'actions'
+  );
 
   const isBaseTemplate = type === 'base';
   const url = getTemplateUrl(type, templateId);
@@ -84,8 +90,7 @@ const EditTemplatePage = () => {
     error,
   } = useQuery({
     queryKey: ['get-liquid-template', type, templateId],
-    queryFn: async () =>
-      (await get<TTemplate>(type === 'custom' ? `${url}?populate=*` : url)).data,
+    queryFn: async () => (await get<TTemplate>(type === 'custom' ? `${url}?populate=*` : url)).data,
     onError(err) {
       toggleNotification({ type: 'danger', message: formatAPIError(err as FetchError) });
     },
@@ -141,6 +146,17 @@ const EditTemplatePage = () => {
         canSubmit={canUpdate}
         isSubmitting={mutation.isLoading}
         onSubmit={(values) => mutation.mutate(values)}
+        headerActions={(values) =>
+          injectedActions.map(({ name, Component }) => (
+            <Component
+              key={name}
+              type={type}
+              templateId={templateId ?? ''}
+              referenceId={template?.referenceId}
+              values={values}
+            />
+          ))
+        }
       />
     </Main>
   );

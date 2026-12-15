@@ -194,15 +194,138 @@ export default {
 };
 ```
 
-The subject, the HTML body and the text body are all rendered with Liquid. When a template has no text body, one is generated from the rendered HTML. The email is sent through Strapi's email plugin, so its `defaultFrom` and `defaultReplyTo` settings apply. Values are output as they are: use Liquid's `escape` filter (`{{ USER.firstName | escape }}`) for values that may contain HTML.
+The subject, the HTML body and the text body are all rendered with Liquid. When a template has no text body, one is generated from the rendered HTML. The email is sent through Strapi's email plugin, so its `defaultFrom` and `defaultReplyTo` settings apply (unless an extension registers its own transport, see [Extending](#extending)). Values are output as they are: use Liquid's `escape` filter (`{{ USER.firstName | escape }}`) for values that may contain HTML.
 
 To render without sending, use `renderLiquidEmail(template, data)`, which returns `{ subject, html, text }`.
+
+`sendLiquidEmail` takes an optional fourth argument, `meta`, passed to extensions (see below), e.g. `{ source: 'signup' }`. It defaults to `{ source: 'api' }`; sends from the admin use `{ source: 'admin' }`.
+
+### Render limits
+
+Every render is capped so a runaway template can't hang a send: 5 seconds of render time, 1,000,000 characters of template source and LiquidJS's memory limit of 100,000,000. Change them in `config/plugins.ts`:
+
+```ts
+'liquid-templates': {
+  enabled: true,
+  config: {
+    renderLimits: { renderLimit: 10000 }, // parseLimit, renderLimit (ms), memoryLimit
+  },
+},
+```
+
+## Extending
+
+Other plugins can extend Liquid Email Templates through a small public API. With no extension registered, the plugin behaves exactly as described above.
+
+### Register an extension
+
+Register it in your plugin's **`bootstrap`**, when every plugin's services exist:
+
+```ts
+import type { TLiquidTemplatesExtension } from 'strapi-liquid-templates/strapi-server';
+
+export default async ({ strapi }) => {
+  const extensions = strapi.plugin('liquid-templates')?.service('extensions');
+  if (!extensions || extensions.apiVersion < 1) {
+    strapi.log.warn('my-plugin needs strapi-liquid-templates 1.4.0 or later');
+    return;
+  }
+
+  const extension: TLiquidTemplatesExtension = {
+    name: 'my-plugin',
+    // Sends every email instead of the Strapi email plugin
+    transport: {
+      name: 'my-provider',
+      async send(message, context) {
+        // message = the caller's options (to, cc, bcc, from, replyTo, attachments, headers…) + subject, html, text
+        return { provider: 'my-provider', messageId: 'abc' };
+      },
+    },
+    beforeSend(context) {
+      // May change context.options, context.rendered, context.meta and context.state. Throwing aborts the send.
+      context.state.startedAt = Date.now();
+    },
+    afterSend(context, result) {},
+    onSendError(context, error) {},
+    resolveTemplates: async () => ({ 'partials/footer': '<footer>{{ company }}</footer>' }),
+    onTemplateSaved(event) {},
+  };
+
+  const unregister = extensions.register(extension);
+};
+```
+
+`register` returns a function that unregisters the extension. To change what an extension supplies, unregister it and register it again.
+
+| Member | Behaviour |
+|---|---|
+| `apiVersion` | `1` for this API. It only goes up when something is added. |
+| `register(extension)` | Throws if the name is missing or taken, or if another extension already registered a `transport` (only one is allowed). |
+| `unregister(name)`, `list()`, `getTransport()` | Remove an extension, list names in registration order, get the registered transport (`null` = the Strapi email plugin). |
+
+### The send pipeline
+
+`sendLiquidEmail` validates the options, renders the template, then:
+
+1. runs every `beforeSend(context)` in registration order. An error stops the send (no `onSendError`);
+2. sends `{ ...context.options, ...context.rendered }` through the registered `transport`, or the Strapi email plugin when there is none;
+3. on success runs every `afterSend(context, result)`; on failure runs every `onSendError(context, error)`, then re-throws the error.
+
+Errors thrown in `afterSend`, `onSendError` and `onTemplateSaved` are logged and ignored.
+
+`context` holds:
+
+| Field | Content |
+|---|---|
+| `options` | the caller's options (a copy) |
+| `template` | `{ referenceId, subject? }` as passed by the caller |
+| `data` | the parsed template data |
+| `meta` | `{ source, ... }` |
+| `rendered` | `{ subject, html, text }` |
+| `record` | `{ id, documentId, referenceId, name }` of the template |
+| `state` | an empty object for extensions to share values between their hooks |
+
+`sendLiquidEmail` returns the transport's result when a transport is registered, and otherwise what the Strapi email plugin returns.
+
+### Extra templates (partials)
+
+`resolveTemplates()` returns templates by name, available to `{% render %}` and `{% include %}` in every custom, base and core template, subject and text body, and in the admin preview. Prefix names, e.g. `partials/footer`: a prefixed name can never collide with a base template's reference ID.
+
+Core templates are rendered when they are saved, because users-permissions sends them itself. After the templates an extension returns change, call `strapi.plugin('liquid-templates').service('coreTemplate').refreshAll()` to re-render both core templates. Their subjects aren't re-rendered.
+
+### Template saved events
+
+`onTemplateSaved(event)` runs after every create, update and delete, from the admin or the Content API:
+
+| `type` | `action` | `record` |
+|---|---|---|
+| `custom`, `base` | `create`, `update`, `delete` | the row after the change; for a delete, the deleted row |
+| `core` | `update` | the core template as the admin API returns it |
+
+### Admin injection zones
+
+From your plugin's admin `bootstrap(app)`:
+
+```ts
+app.getPlugin('liquid-templates')?.injectComponent('editTemplate', 'actions', {
+  name: 'my-plugin-action',
+  Component: MyAction,
+});
+```
+
+| Zone | Block | Where | Props |
+|---|---|---|---|
+| `sideNav` | `links` | the plugin's side nav, after the template links | none |
+| `editTemplate` | `actions` | the header of the template edit page, before Save | `{ type, templateId, referenceId, values }` (`values` = the current form values, including unsaved changes) |
+| `templateList` | `actions` | the header of the base and custom template lists | `{ type }` |
+
+The plugin's `apis` hold `extensionsApiVersion` (`1`) and `SideNavBar`, so an extension's own pages can show the same side nav. Prop types are exported from `strapi-liquid-templates/strapi-admin`.
 
 ## 👍 Contribute
 
 If you want to say **Thank You** and/or support the active development of `Strapi Liquid Email Templates`:
 
-1. Add a [GitHub Star](https://github.com/dynolabs/strapi-liquid-templates/stargazers) to the project.
+1. Add a [GitHub Star](https://github.com/dovespire/strapi-liquid-templates/stargazers) to the project.
 2. Support the project by donating a [cup of coffee](https://buymeacoff.ee/dulajdeshan).
 
 ## 🧾 License

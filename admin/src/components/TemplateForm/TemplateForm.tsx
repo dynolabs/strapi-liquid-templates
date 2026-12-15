@@ -84,6 +84,8 @@ type TProps = {
   canSubmit: boolean;
   isSubmitting: boolean;
   onSubmit: (values: TTemplateFormValues) => void;
+  /** Extra header actions, shown before Save, given the current form values */
+  headerActions?: (values: TTemplateFormValues) => ReactNode;
 };
 
 const TemplateForm = ({
@@ -95,6 +97,7 @@ const TemplateForm = ({
   canSubmit,
   isSubmitting,
   onSubmit,
+  headerActions,
 }: TProps) => {
   const getMessage = useMessage();
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
@@ -132,14 +135,17 @@ const TemplateForm = ({
               title={title}
               navigationAction={<BackButton disabled={false} />}
               primaryAction={
-                <Button
-                  type="submit"
-                  loading={isSubmitting}
-                  disabled={!canSubmit}
-                  startIcon={<Check />}
-                >
-                  {getMessage('label.save')}
-                </Button>
+                <Flex gap={2}>
+                  {headerActions?.(values)}
+                  <Button
+                    type="submit"
+                    loading={isSubmitting}
+                    disabled={!canSubmit}
+                    startIcon={<Check />}
+                  >
+                    {getMessage('label.save')}
+                  </Button>
+                </Flex>
               }
             />
 
@@ -229,7 +235,11 @@ const TemplateForm = ({
                   )}
 
                   {!isBaseTemplate && (
-                    <Field.Root flex="1" id="baseTemplate" hint={getMessage('input.baseTemplate.hint')}>
+                    <Field.Root
+                      flex="1"
+                      id="baseTemplate"
+                      hint={getMessage('input.baseTemplate.hint')}
+                    >
                       <Field.Label>{getMessage('input.baseTemplate.label')}</Field.Label>
                       <SingleSelect
                         name="baseTemplate"

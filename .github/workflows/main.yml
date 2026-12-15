@@ -28,5 +28,8 @@ jobs:
       - name: Type checking
         run: yarn test:ts:front && yarn test:ts:back
 
+      - name: Unit tests
+        run: yarn test:unit
+
       - name: Building package
         run: yarn build

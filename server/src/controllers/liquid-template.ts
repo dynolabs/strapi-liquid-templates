@@ -8,9 +8,14 @@ import {
   validateSendEmailBody,
   validateTemplateBody,
 } from '../validation';
-import { assertBaseTemplateExists, assertUniqueReferenceId, createContentApiHelpers } from './utils';
+import {
+  assertBaseTemplateExists,
+  assertUniqueReferenceId,
+  createContentApiHelpers,
+} from './utils';
 
-const { sanitizeOutput, sanitizeQuery, validateQuery } = createContentApiHelpers(LIQUID_TEMPLATE_UID);
+const { sanitizeOutput, sanitizeQuery, validateQuery } =
+  createContentApiHelpers(LIQUID_TEMPLATE_UID);
 
 const service = () => strapi.plugin('liquid-templates').service('liquidTemplate');
 
@@ -97,7 +102,10 @@ const liquidTemplate = ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.body = await strapi
       .plugin('liquid-templates')
       .service('email')
-      .sendLiquidEmail(body.options, body.template, body.data);
+      .sendLiquidEmail(body.options, body.template, body.data, {
+        source: 'admin',
+        adminUserId: ctx.state.user?.id,
+      });
   },
 });
 
