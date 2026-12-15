@@ -32,6 +32,9 @@ import {
 } from '@strapi/strapi/admin';
 
 import { SideNavBar } from '../components/SideNavBar';
+import type { TTemplateType } from '../components/TemplateForm';
+import type { TTemplateListActionProps } from '../extensions';
+import { useInjectedComponents } from '../hooks/useInjectedComponents';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
 import { getTranslation } from '../utils/getTranslation';
@@ -82,6 +85,11 @@ const TemplateList = () => {
   const {
     allowedActions: { canCreate, canDelete },
   } = useRBAC({ create: PERMISSIONS.create, delete: PERMISSIONS.delete });
+  const injectedActions = useInjectedComponents<TTemplateListActionProps>(
+    'templateList',
+    'actions'
+  );
+  const templateType: TTemplateType = type === 'base' ? 'base' : 'custom';
 
   const getMessage = (id: string) => formatMessage({ id: getTranslation(id) });
 
@@ -168,14 +176,19 @@ const TemplateList = () => {
           title={getMessage(getPageTitleId(type))}
           navigationAction={<BackButton disabled={false} />}
           primaryAction={
-            canCreate && (
-              <Button
-                startIcon={<Plus />}
-                onClick={() => navigate(getUrl(`templates/${type}/new`))}
-              >
-                {getMessage('label.newTemplate')}
-              </Button>
-            )
+            <Flex gap={2}>
+              {injectedActions.map(({ name, Component }) => (
+                <Component key={name} type={templateType} />
+              ))}
+              {canCreate && (
+                <Button
+                  startIcon={<Plus />}
+                  onClick={() => navigate(getUrl(`templates/${type}/new`))}
+                >
+                  {getMessage('label.newTemplate')}
+                </Button>
+              )}
+            </Flex>
           }
         />
 
@@ -208,16 +221,16 @@ const TemplateList = () => {
                       icon={<EmptyDocuments width="16rem" />}
                       action={
                         canCreate && (
-                        <Button
-                          tag={Link}
-                          startIcon={<Plus />}
-                          style={{ textDecoration: 'none' }}
-                          to={getUrl(`templates/${type}/new`)}
-                          minWidth="max-content"
-                          marginLeft={2}
-                        >
-                          {getMessage('label.newTemplate')}
-                        </Button>
+                          <Button
+                            tag={Link}
+                            startIcon={<Plus />}
+                            style={{ textDecoration: 'none' }}
+                            to={getUrl(`templates/${type}/new`)}
+                            minWidth="max-content"
+                            marginLeft={2}
+                          >
+                            {getMessage('label.newTemplate')}
+                          </Button>
                         )
                       }
                     />
