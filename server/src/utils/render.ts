@@ -1,11 +1,30 @@
 import { Liquid } from 'liquidjs';
 
+import type { TTemplateData } from '../extensions/types';
+import { RENDER_LIMITS } from './constants';
+
+export type { TTemplateData };
+
 export type TBaseTemplate = {
   referenceId: string;
   bodyHtml?: string | null;
 };
 
-export type TTemplateData = Record<string, unknown>;
+export type TRenderLimits = {
+  /** Characters of template source per parse */
+  parseLimit?: number;
+  /** Milliseconds of render time */
+  renderLimit?: number;
+  /** Memory, as LiquidJS counts it */
+  memoryLimit?: number;
+};
+
+/** Templates and limits a render can use besides the base template */
+export type TRenderOptions = {
+  /** Extra templates for `{% render %}` and `{% include %}`, keyed by name */
+  templates?: Record<string, string>;
+  limits?: TRenderLimits;
+};
 
 export class TemplateDataError extends Error {
   constructor(message = 'Template data must be a JSON object') {
@@ -39,13 +58,23 @@ export const parseTemplateData = (data?: string | TTemplateData | null): TTempla
 /**
  * Creates an engine that only reads templates from memory: one per render, so
  * concurrent renders never share state, and `{% include %}` / `{% layout %}`
- * can't read files from disk.
+ * can't read files from disk. Limits stop a recursive partial or a huge loop
+ * from hanging a render.
  */
-const createEngine = (baseTemplate?: TBaseTemplate | null) =>
+export const createEngine = (
+  baseTemplate?: TBaseTemplate | null,
+  { templates, limits }: TRenderOptions = {}
+) =>
   new Liquid({
-    templates: baseTemplate?.referenceId
-      ? { [baseTemplate.referenceId]: baseTemplate.bodyHtml ?? '' }
-      : {},
+    templates: {
+      ...(templates ?? {}),
+      // The base template wins over an extra template with the same name
+      ...(baseTemplate?.referenceId
+        ? { [baseTemplate.referenceId]: baseTemplate.bodyHtml ?? '' }
+        : {}),
+    },
+    ...RENDER_LIMITS,
+    ...(limits ?? {}),
   });
 
 const LAYOUT_TAG = /{%-?\s*layout\s/;
@@ -70,22 +99,26 @@ export const applyLayout = (template: string, baseTemplate?: TBaseTemplate | nul
   return `${layout}${template}`;
 };
 
-type TRenderTemplate = {
+type TRenderTemplate = TRenderOptions & {
   template: string;
   baseTemplate?: TBaseTemplate | null;
   data?: string | TTemplateData | null;
 };
 
 /** Renders an HTML body, wrapped in its base template if one is given */
-export const renderTemplate = ({ template, baseTemplate, data }: TRenderTemplate) => {
-  const engine = createEngine(baseTemplate);
+export const renderTemplate = ({ template, baseTemplate, data, ...options }: TRenderTemplate) => {
+  const engine = createEngine(baseTemplate, options);
 
   return engine.parseAndRender(applyLayout(template, baseTemplate), parseTemplateData(data));
 };
 
 /** Renders a plain string (subject, text body) with no layout */
-export const renderString = (template: string | null | undefined, data?: TTemplateData) => {
+export const renderString = (
+  template: string | null | undefined,
+  data?: TTemplateData,
+  options: TRenderOptions = {}
+) => {
   if (!template) return Promise.resolve('');
 
-  return createEngine().parseAndRender(template, data ?? {});
+  return createEngine(null, options).parseAndRender(template, data ?? {});
 };

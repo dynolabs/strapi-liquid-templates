@@ -4,6 +4,8 @@ import { Initializer } from './components/Initializer';
 import { PluginIcon } from './components/PluginIcon';
 import { prefixPluginTranslations } from './utils/prefixPluginTranslations';
 import { PERMISSIONS } from './permissions';
+import { SideNavBar } from './components/SideNavBar';
+import { EXTENSIONS_API_VERSION, INJECTION_ZONES } from './extensions';
 
 export default {
   register(app: any) {
@@ -27,6 +29,9 @@ export default {
       initializer: Initializer,
       isReady: false,
       name: PLUGIN_ID,
+      injectionZones: INJECTION_ZONES,
+      // Read by other plugins with `getPlugin('liquid-templates').apis`
+      apis: { extensionsApiVersion: EXTENSIONS_API_VERSION, SideNavBar },
     });
   },
 
@@ -54,3 +59,11 @@ export default {
     return importedTranslations;
   },
 };
+
+export type {
+  TEditTemplateActionProps,
+  TInjectedComponent,
+  TInjectionZone,
+  TTemplateListActionProps,
+} from './extensions';
+export type { TTemplateFormValues, TTemplateType } from './components/TemplateForm';

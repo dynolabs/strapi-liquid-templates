@@ -13,3 +13,16 @@ export const ACTIONS = {
   delete: `plugin::${PLUGIN_ID}.delete`,
   send: `plugin::${PLUGIN_ID}.send`,
 } as const;
+
+/**
+ * LiquidJS limits for every render. They can be changed with the plugin config
+ * `renderLimits` (same keys).
+ */
+export const RENDER_LIMITS = {
+  /** Characters of template source per parse */
+  parseLimit: 1_000_000,
+  /** Milliseconds of render time */
+  renderLimit: 5_000,
+  /** Memory, as LiquidJS counts it */
+  memoryLimit: 100_000_000,
+};

@@ -1,6 +1,8 @@
 import type { Core } from '@strapi/strapi';
 
-import { LIQUID_BASE_TEMPLATE_UID } from '../utils/constants';
+import type { TTemplateSavedAction } from '../extensions/types';
+import { LIQUID_BASE_TEMPLATE_UID, PLUGIN_ID } from '../utils/constants';
+import type { TExtensionsService } from './extensions';
 
 const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
   // Core templates store a rendered copy, so they're refreshed whenever a base template changes
@@ -12,6 +14,16 @@ const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
         `[liquid-templates] Could not refresh core templates using base template ${id}: ${(error as Error).message}`
       );
     }
+  };
+
+  const emitSaved = async (action: TTemplateSavedAction, record) => {
+    if (!record) return;
+    await (strapi.plugin(PLUGIN_ID).service('extensions') as TExtensionsService).emitTemplateSaved({
+      type: 'base',
+      action,
+      referenceId: record.referenceId,
+      record,
+    });
   };
 
   return {
@@ -30,14 +42,17 @@ const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
         },
       });
     },
-    create(data) {
-      return strapi.db
+    async create(data) {
+      const created = await strapi.db
         .query(LIQUID_BASE_TEMPLATE_UID)
         .create({ data: { publishedAt: new Date(), ...data } });
+      await emitSaved('create', created);
+      return created;
     },
     async delete(id) {
       const deleted = await strapi.db.query(LIQUID_BASE_TEMPLATE_UID).delete({ where: { id } });
       if (deleted) await refreshCoreTemplates(id);
+      await emitSaved('delete', deleted);
       return deleted;
     },
     async update(id, data) {
@@ -45,6 +60,7 @@ const liquidBaseTemplate = ({ strapi }: { strapi: Core.Strapi }) => {
         .query(LIQUID_BASE_TEMPLATE_UID)
         .update({ data, where: { id } });
       if (updated) await refreshCoreTemplates(id);
+      await emitSaved('update', updated);
       return updated;
     },
     count(params) {
