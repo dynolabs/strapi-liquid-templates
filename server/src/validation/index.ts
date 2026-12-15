@@ -104,11 +104,17 @@ const sendEmailBody = yup.object().shape({
   data: yup.mixed().nullable(),
 });
 
-const validateTemplateBody = validateYupSchema(templateBody);
-const validateHtmlPreviewBody = validateYupSchema(htmlPreviewBody);
-const validateEmailOptions = validateYupSchema(emailOptions);
-const validateEmailTemplate = validateYupSchema(emailTemplate);
-const validateSendEmailBody = validateYupSchema(sendEmailBody);
+/**
+ * Throws a `ValidationError` when `body` doesn't match. Typed by hand: the inferred type
+ * names yup's internals inside `@strapi/utils`, which declaration files can't reference.
+ */
+type TValidator = (body: unknown, errorMessage?: string) => Promise<unknown>;
+
+const validateTemplateBody: TValidator = validateYupSchema(templateBody);
+const validateHtmlPreviewBody: TValidator = validateYupSchema(htmlPreviewBody);
+const validateEmailOptions: TValidator = validateYupSchema(emailOptions);
+const validateEmailTemplate: TValidator = validateYupSchema(emailTemplate);
+const validateSendEmailBody: TValidator = validateYupSchema(sendEmailBody);
 
 export {
   isJsonObject,
