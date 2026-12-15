@@ -202,7 +202,7 @@ To render without sending, use `renderLiquidEmail(template, data)`, which return
 
 If you want to say **Thank You** and/or support the active development of `Strapi Liquid Email Templates`:
 
-1. Add a [GitHub Star](https://github.com/dynolabs/strapi-liquid-templates/stargazers) to the project.
+1. Add a [GitHub Star](https://github.com/dovespire/strapi-liquid-templates/stargazers) to the project.
 2. Support the project by donating a [cup of coffee](https://buymeacoff.ee/dulajdeshan).
 
 ## 🧾 License
