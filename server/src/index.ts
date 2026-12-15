@@ -28,3 +28,6 @@ export default {
   policies,
   middlewares,
 };
+
+export type * from './extensions/types';
+export { EXTENSIONS_API_VERSION } from './services/extensions';
