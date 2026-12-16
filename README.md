@@ -1,5 +1,5 @@
 <p align="center">
-     <img src="./docs/screenshots/liquid-templates.png" alt="Liquid email templates" width="100">
+     <img src="https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/liquid-templates.png" alt="Liquid email templates" width="100">
 </p>
 
 <h1 align="center">
@@ -60,15 +60,15 @@ When a template selects a base template, its body is placed in that block. You c
 
 After installation, click on `Liquid Email Templates` at the dashboard sidebar menu.
 
-![base templates empty](./docs/screenshots/screenshot-0.png)
+![base templates empty](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-0.png)
 
 Click on `New Template` button, and fill the required details for your base template.
 
-![base templates create](./docs/screenshots/screenshot-1.png)
+![base templates create](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-1.png)
 
 Press on `Save` to save your base template.
 
-![base templates create](./docs/screenshots/screenshot-2.png)
+![base templates create](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-2.png)
 
 ### 2. Custom Templates
 
@@ -76,19 +76,19 @@ Press on `Save` to save your base template.
 
 Click on `Custom Templates` from the Template Types.
 
-![custom templates empty](./docs/screenshots/screenshot-3.png)
+![custom templates empty](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-3.png)
 
 Click on `New Template` button, and fill the required details for your custom template. You can use your base template as the layout by selecting it from the dropdown menu.
 
-![custom templates create](./docs/screenshots/screenshot-4.png)
+![custom templates create](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-4.png)
 
 You can preview your template in desktop and mobile views by clicking on the Expand icon in the Preview section.
 
 Desktop
-![custom templates desktop preview](./docs/screenshots/screenshot-5.png)
+![custom templates desktop preview](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-5.png)
 
 Mobile
-![custom templates mobile preview](./docs/screenshots/screenshot-6.png)
+![custom templates mobile preview](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-6.png)
 
 Once you're done with it, press on `Save` to save your custom template.
 
@@ -103,11 +103,11 @@ There are two core templates available for customization.
 
 Click on `Core Templates` from the Template Types.
 
-![custom templates empty](./docs/screenshots/screenshot-7.png)
+![custom templates empty](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-7.png)
 
 Click the template you want to edit, and fill the required details for your core template. You can use your base template as the layout by selecting it from the dropdown menu.
 
-![custom templates create](./docs/screenshots/screenshot-8.png)
+![custom templates create](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-8.png)
 
 Once you're done with it, press on `Save` to save your core template.
 
@@ -330,4 +330,4 @@ If you want to say **Thank You** and/or support the active development of `Strap
 
 ## 🧾 License
 
-This plugin is licensed under the MIT License. See the [LICENSE](./LICENSE.md) file for more information.
+This plugin is licensed under the MIT License. See the [LICENSE](https://github.com/dovespire/strapi-liquid-templates/blob/main/LICENSE.md) file for more information.
