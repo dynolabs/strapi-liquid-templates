@@ -7,6 +7,7 @@ import {
 import { PLUGIN_ID } from "../../pluginId";
 import { useMessage } from "../../hooks/useMessage";
 import { useInjectedComponents } from "../../hooks/useInjectedComponents";
+import { ProNavSection } from "../ProNavSection";
 
 const SideNavBar = () => {
   const getMessage = useMessage();
@@ -51,6 +52,7 @@ const SideNavBar = () => {
         {injectedLinks.map(({ name, Component }) => (
           <Component key={name} />
         ))}
+        <ProNavSection />
       </SubNavSections>
     </SubNav>
   );

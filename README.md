@@ -17,6 +17,8 @@
 
 The Strapi Liquid Templates Plugin is a custom plugin for Strapi which allows to design and manage your [liquidjs](https://liquidjs.com) email templates.
 
+> Need delivery logs, provider failover or emails sent on content changes? See [Liquid Email Templates Pro](#-liquid-email-templates-pro).
+
 ## ⚙️ Installation
 
 To install the The Strapi Liquid Templates Plugin, simply run one of the following command:
@@ -321,6 +323,22 @@ app.getPlugin('liquid-templates')?.injectComponent('editTemplate', 'actions', {
 
 The plugin's `apis` hold `extensionsApiVersion` (`1`) and `SideNavBar`, so an extension's own pages can show the same side nav. Prop types are exported from `strapi-liquid-templates/strapi-admin`.
 
+## ✨ Liquid Email Templates Pro
+
+Liquid Email Templates Pro is a separate paid plugin that works on top of this one. Your templates stay as they are, and it adds:
+
+| Feature | What it does |
+| --- | --- |
+| Delivery logs | Every email you sent, with its status, attempts and provider events such as delivered, bounced and opened |
+| Provider failover | Tries your email providers in order, with retries, so an outage at one provider doesn't stop your emails |
+| Triggers | Sends a template when an entry is created, updated, published or deleted, or when a user registers. No code. |
+| Test with a real entry | Previews and sends a template with an entry from your own content |
+| Partials | Reusable snippets such as footers, buttons and address blocks |
+
+It runs without a license key on local, development and staging sites. See [Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme) and [its documentation](https://dovespire.com/docs/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme).
+
+Until Pro is installed, the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
+
 ## 👍 Contribute
 
 If you want to say **Thank You** and/or support the active development of `Strapi Liquid Email Templates`:
@@ -331,3 +349,5 @@ If you want to say **Thank You** and/or support the active development of `Strap
 ## 🧾 License
 
 This plugin is licensed under the MIT License. See the [LICENSE](https://github.com/dovespire/strapi-liquid-templates/blob/main/LICENSE.md) file for more information.
+
+Liquid Email Templates is not affiliated with, endorsed by or sponsored by Strapi Solutions SAS. Strapi is a trademark of Strapi Solutions SAS.
