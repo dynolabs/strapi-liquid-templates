@@ -1,6 +1,8 @@
 import type { Core } from '@strapi/strapi';
 
 import type {
+  TLibraryDesign,
+  TLibraryEmail,
   TLiquidTemplatesExtension,
   TSendContext,
   TSendResult,
@@ -9,12 +11,13 @@ import type {
 } from '../extensions/types';
 import { PLUGIN_ID } from '../utils/constants';
 import type { TRenderLimits, TRenderOptions } from '../utils/render';
+import { DEFAULT_BRAND, derivedColors, type TBrandService } from './brand';
 
 /**
  * Version of the extension API. It only goes up when something is added;
  * a change that breaks extensions needs a major release of the plugin.
  */
-export const EXTENSIONS_API_VERSION = 1;
+export const EXTENSIONS_API_VERSION = 2;
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -136,11 +139,47 @@ const extensions = ({ strapi }: { strapi: Core.Strapi }) => {
       return templates;
     },
 
-    /** Extra templates and the configured render limits, for every render */
+    /**
+     * Collects the templates and layouts extensions add to the template library,
+     * each template tagged with the extension's name as `source`.
+     */
+    async resolveLibrary(): Promise<{
+      designs: Array<TLibraryDesign & { source: string }>;
+      emails: Array<TLibraryEmail & { source: string }>;
+    }> {
+      const designs: Array<TLibraryDesign & { source: string }> = [];
+      const emails: Array<TLibraryEmail & { source: string }> = [];
+
+      await runSafely('library', async (extension) => {
+        const contribution = await extension.library?.();
+        if (!contribution || typeof contribution !== 'object') return;
+
+        for (const design of contribution.designs ?? []) {
+          designs.push({ ...design, source: extension.name });
+        }
+        for (const email of contribution.emails ?? []) {
+          emails.push({ ...email, source: extension.name });
+        }
+      });
+
+      return { designs, emails };
+    },
+
+    /** Brand settings, extra templates and the configured render limits, for every render */
     async getRenderOptions(): Promise<TRenderOptions> {
       const limits = strapi.config.get(`plugin::${PLUGIN_ID}.renderLimits`, {}) as TRenderLimits;
 
-      return { templates: await service.resolveTemplates(), limits };
+      let brand: unknown = {
+        ...DEFAULT_BRAND,
+        ...derivedColors(DEFAULT_BRAND.color),
+      };
+      try {
+        brand = await (strapi.plugin(PLUGIN_ID).service('brand') as TBrandService).getGlobals();
+      } catch (error) {
+        log('error', `Could not read the brand settings: ${errorMessage(error)}`);
+      }
+
+      return { templates: await service.resolveTemplates(), limits, globals: { BRAND: brand } };
     },
   };
 

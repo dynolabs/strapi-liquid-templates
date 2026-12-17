@@ -24,6 +24,8 @@ export type TRenderOptions = {
   /** Extra templates for `{% render %}` and `{% include %}`, keyed by name */
   templates?: Record<string, string>;
   limits?: TRenderLimits;
+  /** Variables every template can read, e.g. `BRAND`. The template's own data wins. */
+  globals?: TTemplateData;
 };
 
 export class TemplateDataError extends Error {
@@ -63,9 +65,10 @@ export const parseTemplateData = (data?: string | TTemplateData | null): TTempla
  */
 export const createEngine = (
   baseTemplate?: TBaseTemplate | null,
-  { templates, limits }: TRenderOptions = {}
+  { templates, limits, globals }: TRenderOptions = {}
 ) =>
   new Liquid({
+    globals: globals ?? {},
     templates: {
       ...(templates ?? {}),
       // The base template wins over an extra template with the same name

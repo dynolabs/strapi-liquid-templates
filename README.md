@@ -17,6 +17,8 @@
 
 The Strapi Liquid Templates Plugin is a custom plugin for Strapi which allows to design and manage your [liquidjs](https://liquidjs.com) email templates.
 
+> Need delivery logs, provider failover or emails sent on content changes? See [Liquid Email Templates Pro](#-liquid-email-templates-pro).
+
 ## ⚙️ Installation
 
 To install the The Strapi Liquid Templates Plugin, simply run one of the following command:
@@ -112,6 +114,52 @@ Click the template you want to edit, and fill the required details for your core
 Once you're done with it, press on `Save` to save your core template.
 
 Core templates are sent by the users-permissions plugin, which fills in its own variables: `URL`, `SERVER_URL`, `ADMIN_URL`, `USER` and `CODE` (email confirmation) or `TOKEN` (reset password). Write them as `{{ URL }}` or `{{ USER.email }}`. Everything else (Liquid tags, filters, the base template) is rendered when you save the template. Editing or deleting a base template updates the core templates that use it.
+
+### Template Library
+
+**Template library** in the plugin's side menu has 18 ready-made emails that work in Outlook, Gmail and Apple Mail, on desktop and phone:
+
+| Category | Emails |
+|---|---|
+| Account | Welcome, Confirm your email, Reset password, Sign-in code, Team invite, New sign-in alert, Password changed |
+| Orders | Order confirmation, Shipping update, Refund issued |
+| Billing | Payment failed, Invoice, Trial ending |
+| Bookings | Booking confirmation |
+| Messages | Contact form received, Simple message |
+| Newsletters | Weekly digest, Product update |
+
+![template library](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-10.png)
+
+Every email comes in the **Clean** design. **Use this design** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first email you use in a design also adds that design's layout as a base template (`library-clean` for Clean).
+
+[Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro) adds five more designs for every email: Bold, Modern, Editorial, Pop and Midnight. The swatches under each email preview them; until Pro is installed they show as pictures with a lock.
+
+### Brand Settings
+
+**Brand settings** hold your company name, logo, an optional light logo for dark backgrounds, brand colour, website, support email and postal address.
+
+The preview next to the form updates as you type, before you save, so you can try a colour or logo first. Pick a design above the preview to see your brand in it, such as Midnight with a light logo.
+
+![brand settings with a live preview](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-9.png)
+
+Every template, including your own, can read the settings as `BRAND`. **Brand variables**, under the form, lists each one with a copy button, ready to paste into a template:
+
+```liquid
+<a href="{{ BRAND.websiteUrl }}" style="background: {{ BRAND.color }}; color: {{ BRAND.buttonTextColor }}">{{ BRAND.name }}</a>
+```
+
+| Variable | Value |
+|---|---|
+| `BRAND.name`, `BRAND.address` | Company name and postal address |
+| `BRAND.logoUrl`, `BRAND.logoHeight` | Logo (PNG or JPG; most email apps don't show SVG) and its height in pixels |
+| `BRAND.logoOnDarkUrl` | A light version of the logo, for designs with a dark or coloured header (optional) |
+| `BRAND.color` | Brand colour, `#rrggbb` |
+| `BRAND.buttonTextColor` | White, or near-black on light brand colours |
+| `BRAND.colorSoft` | The brand colour mixed with white, for tinted backgrounds |
+| `BRAND.colorLight`, `BRAND.colorDark` | A lighter and a deeper brand colour, for dark backgrounds and gradients |
+| `BRAND.websiteUrl`, `BRAND.supportEmail` | Shown in the footer of the library templates |
+
+The variables use the saved settings, not unsaved changes in the form. A `BRAND` key in a template's data wins over the settings. Saving the settings re-renders the core templates.
 
 ### How to Test
 
@@ -249,6 +297,8 @@ export default async ({ strapi }) => {
     onSendError(context, error) {},
     resolveTemplates: async () => ({ 'partials/footer': '<footer>{{ company }}</footer>' }),
     onTemplateSaved(event) {},
+    // Designs and emails for the template library (apiVersion 2)
+    library: () => ({ designs: [myDesign], emails: [myEmail] }),
   };
 
   const unregister = extensions.register(extension);
@@ -259,7 +309,7 @@ export default async ({ strapi }) => {
 
 | Member | Behaviour |
 |---|---|
-| `apiVersion` | `1` for this API. It only goes up when something is added. |
+| `apiVersion` | `2` for this API (`2` added `library`). It only goes up when something is added. |
 | `register(extension)` | Throws if the name is missing or taken, or if another extension already registered a `transport` (only one is allowed). |
 | `unregister(name)`, `list()`, `getTransport()` | Remove an extension, list names in registration order, get the registered transport (`null` = the Strapi email plugin). |
 
@@ -293,6 +343,16 @@ Errors thrown in `afterSend`, `onSendError` and `onTemplateSaved` are logged and
 
 Core templates are rendered when they are saved, because users-permissions sends them itself. After the templates an extension returns change, call `strapi.plugin('liquid-templates').service('coreTemplate').refreshAll()` to re-render both core templates. Their subjects aren't re-rendered.
 
+### Template library
+
+`library()` returns `{ designs?, emails? }` to add to the template library. Every email is available in every design.
+
+An email is content, not HTML: `{ id, name, description, category, subject, preheader, hero, blocks, footerNote, sampleData }`, plus optionally `coreTemplate` (`'email_confirmation'` or `'reset_password'`, when it only uses the variables users-permissions passes). `hero` is `{ label?, tone?, title, intro?, figure? }`, and `blocks` is a list of blocks such as `text`, `button`, `steps`, `details`, `items`, `totals`, `code` and `stories`. Any block can have an `if` with a Liquid condition. Text is Liquid.
+
+A design is `{ id, name, description, referenceId, layoutHtml, theme, swatch }`. Its layout has `{% block hero %}` and `{% block content %}`, and optionally `{% block preheader %}` and `{% block footer_note %}`; it becomes a base template with that reference ID the first time an email in that design is used. The theme sets fonts, colours, corners, buttons and how blocks look. A theme with `hero` colours has the hero on a band of colour.
+
+The built-in emails and designs can't be replaced: an extension's email or design with an id that's already taken is skipped. `TLibraryEmail`, `TLibraryBlock`, `TLibraryDesign` and `TLibraryTheme` are exported as types.
+
 ### Template saved events
 
 `onTemplateSaved(event)` runs after every create, update and delete, from the admin or the Content API:
@@ -321,6 +381,22 @@ app.getPlugin('liquid-templates')?.injectComponent('editTemplate', 'actions', {
 
 The plugin's `apis` hold `extensionsApiVersion` (`1`) and `SideNavBar`, so an extension's own pages can show the same side nav. Prop types are exported from `strapi-liquid-templates/strapi-admin`.
 
+## ✨ Liquid Email Templates Pro
+
+Liquid Email Templates Pro is a separate paid plugin that works on top of this one. Your templates stay as they are, and it adds:
+
+| Feature | What it does |
+| --- | --- |
+| Delivery logs | Every email you sent, with its status, attempts and provider events such as delivered, bounced and opened |
+| Provider failover | Tries your email providers in order, with retries, so an outage at one provider doesn't stop your emails |
+| Triggers | Sends a template when an entry is created, updated, published or deleted, or when a user registers. No code. |
+| Test with a real entry | Previews and sends a template with an entry from your own content |
+| Partials | Reusable snippets such as footers, buttons and address blocks |
+
+It runs without a license key on local, development and staging sites. See [Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme) and [its documentation](https://dovespire.com/docs/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme).
+
+Pro adds five more designs to the template library. Until it's installed, they show there as pictures with a lock, and the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
+
 ## 👍 Contribute
 
 If you want to say **Thank You** and/or support the active development of `Strapi Liquid Email Templates`:
@@ -331,3 +407,5 @@ If you want to say **Thank You** and/or support the active development of `Strap
 ## 🧾 License
 
 This plugin is licensed under the MIT License. See the [LICENSE](https://github.com/dovespire/strapi-liquid-templates/blob/main/LICENSE.md) file for more information.
+
+Liquid Email Templates is not affiliated with, endorsed by or sponsored by Strapi Solutions SAS. Strapi is a trademark of Strapi Solutions SAS.

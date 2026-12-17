@@ -13,7 +13,7 @@ const transport = { name: 't', send: vi.fn() };
 describe('extensions service', () => {
   it('exposes the api version', () => {
     expect(setup().extensions.apiVersion).toBe(EXTENSIONS_API_VERSION);
-    expect(EXTENSIONS_API_VERSION).toBe(1);
+    expect(EXTENSIONS_API_VERSION).toBe(2);
   });
 
   it('registers in order and unregisters', () => {
@@ -105,6 +105,7 @@ describe('extensions service', () => {
     await expect(extensions.getRenderOptions()).resolves.toEqual({
       templates: { 'p/x': 'A' },
       limits: { renderLimit: 100 },
+      globals: { BRAND: expect.objectContaining({ name: 'Your Company', color: '#3a4bd8' }) },
     });
   });
 });
