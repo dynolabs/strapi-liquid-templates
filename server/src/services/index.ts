@@ -3,6 +3,8 @@ import { liquidBaseTemplate } from './liquid-base-template';
 import { email } from './email';
 import { coreTemplate } from './core-template';
 import { extensions } from './extensions';
+import { brand } from './brand';
+import { library } from './library';
 
 export default {
   liquidTemplate,
@@ -10,4 +12,6 @@ export default {
   email,
   coreTemplate,
   extensions,
+  brand,
+  library,
 };

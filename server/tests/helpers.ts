@@ -28,6 +28,7 @@ export const createStrapiMock = (options: TMockOptions = {}) => {
     [LIQUID_BASE_TEMPLATE_UID]: options.baseTemplates ?? [],
   };
   let storeValue = options.coreTemplates;
+  const otherStores: Record<string, unknown> = {};
   const emailSend =
     options.emailSend === null ? null : vi.fn(options.emailSend ?? (async () => undefined));
 
@@ -71,10 +72,18 @@ export const createStrapiMock = (options: TMockOptions = {}) => {
         },
       }),
     },
-    store: () => ({
-      get: async () => storeValue,
-      set: async ({ value }: { value: unknown }) => {
-        storeValue = value as Record<string, any>;
+    // users-permissions' `email` key is the core templates; other keys are kept by name
+    store: ({ name }: { name?: string } = {}) => ({
+      get: async ({ key }: { key: string }) =>
+        name === 'users-permissions' && key === 'email'
+          ? storeValue
+          : otherStores[`${name}:${key}`],
+      set: async ({ key, value }: { key: string; value: unknown }) => {
+        if (name === 'users-permissions' && key === 'email') {
+          storeValue = value as Record<string, any>;
+        } else {
+          otherStores[`${name}:${key}`] = value;
+        }
       },
     }),
     plugin: (name: string) => {

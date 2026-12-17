@@ -8,6 +8,55 @@ const can = (action: keyof typeof ACTIONS) => ({
 export default {
   type: 'admin',
   routes: [
+    // Before `/:id`, which would match these paths too
+    {
+      method: 'GET',
+      path: '/brand',
+      handler: 'library.getBrand',
+      config: {
+        policies: [can('read')],
+      },
+    },
+    {
+      method: 'PUT',
+      path: '/brand',
+      handler: 'library.setBrand',
+      config: {
+        policies: [can('update')],
+      },
+    },
+    {
+      method: 'GET',
+      path: '/library',
+      handler: 'library.find',
+      config: {
+        policies: [can('read')],
+      },
+    },
+    {
+      method: 'GET',
+      path: '/library/:id/preview',
+      handler: 'library.preview',
+      config: {
+        policies: [can('read')],
+      },
+    },
+    {
+      method: 'POST',
+      path: '/library/:id/preview',
+      handler: 'library.previewDraft',
+      config: {
+        policies: [can('read')],
+      },
+    },
+    {
+      method: 'POST',
+      path: '/library/:id/use',
+      handler: 'library.use',
+      config: {
+        policies: [can('create')],
+      },
+    },
     {
       method: 'GET',
       path: '/base-templates',
