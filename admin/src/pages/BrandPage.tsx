@@ -7,6 +7,7 @@ import {
   Field,
   Flex,
   Grid,
+  IconButton,
   Loader,
   Main,
   NumberInput,
@@ -16,12 +17,13 @@ import {
   TextInput,
   Typography,
 } from '@strapi/design-system';
-import { Check } from '@strapi/icons';
+import { Check, Duplicate } from '@strapi/icons';
 import {
   BackButton,
   type FetchError,
   Layouts,
   useAPIErrorHandler,
+  useClipboard,
   useFetchClient,
   useNotification,
   useRBAC,
@@ -49,6 +51,64 @@ const BRAND_VARIABLES = [
   'supportEmail',
   'address',
 ];
+/** One row in the variables list: copies the variable, ready to paste into a template */
+const VariableRow = ({ name }: { name: string }) => {
+  const getMessage = useMessage();
+  const { copy } = useClipboard();
+  const { toggleNotification } = useNotification();
+  const [copied, setCopied] = useState(false);
+  const variable = `{{ BRAND.${name} }}`;
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const onCopy = async () => {
+    if (await copy(variable)) setCopied(true);
+    else toggleNotification({ type: 'warning', message: getMessage('brand.variables.copyFailed') });
+  };
+
+  return (
+    <Flex
+      tag="li"
+      justifyContent="space-between"
+      gap={3}
+      paddingTop={2}
+      paddingBottom={2}
+      style={{ borderTop: '1px solid var(--strapi-neutral150, #eaeaef)' }}
+    >
+      <Flex direction="column" alignItems="flex-start" gap={1} style={{ minWidth: 0 }}>
+        <Box
+          tag="code"
+          background="neutral100"
+          hasRadius
+          paddingLeft={2}
+          paddingRight={2}
+          paddingTop={1}
+          paddingBottom={1}
+          style={{ fontFamily: 'monospace', fontSize: 13, userSelect: 'all' }}
+        >
+          {variable}
+        </Box>
+        <Typography variant="pi" textColor="neutral600">
+          {getMessage(`brand.variable.${name}`)}
+        </Typography>
+      </Flex>
+      <IconButton
+        label={getMessage(copied ? 'brand.variables.copied' : 'brand.variables.copy', {
+          variable,
+        })}
+        variant="ghost"
+        onClick={onCopy}
+      >
+        {copied ? <Check /> : <Duplicate />}
+      </IconButton>
+    </Flex>
+  );
+};
+
 const URL_PATTERN = /^https?:\/\/[^\s"'<>]+$/i;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
@@ -278,19 +338,22 @@ const BrandPage = () => {
                       />
                       <Field.Hint />
                     </Field.Root>
+                  </Flex>
+                </Box>
 
-                    <Flex direction="column" alignItems="stretch" gap={1}>
-                      <Typography variant="pi" textColor="neutral600">
-                        {getMessage('brand.variables')}
-                      </Typography>
-                      <Typography
-                        variant="pi"
-                        textColor="neutral800"
-                        style={{ fontFamily: 'monospace', lineHeight: 1.7 }}
-                      >
-                        {BRAND_VARIABLES.map((name) => `{{ BRAND.${name} }}`).join('  ')}
-                      </Typography>
-                    </Flex>
+                <Box background="neutral0" hasRadius shadow="tableShadow" padding={6} marginTop={6}>
+                  <Flex direction="column" alignItems="stretch" gap={1}>
+                    <Typography variant="delta" tag="h2">
+                      {getMessage('brand.variables.title')}
+                    </Typography>
+                    <Typography variant="pi" textColor="neutral600">
+                      {getMessage('brand.variables')}
+                    </Typography>
+                    <Box tag="ul" marginTop={3}>
+                      {BRAND_VARIABLES.map((name) => (
+                        <VariableRow key={name} name={name} />
+                      ))}
+                    </Box>
                   </Flex>
                 </Box>
               </Grid.Item>
@@ -333,6 +396,7 @@ const BrandPage = () => {
                       {preview.data ? (
                         <PreviewFrame
                           html={preview.data}
+                          inset="16px 24px"
                           title={getMessage('brand.preview')}
                           width="100%"
                           height="760"
