@@ -130,6 +130,8 @@ Core templates are sent by the users-permissions plugin, which fills in its own 
 
 **Use this template** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first template you use also adds the **Clean layout** base template (`library-clean`), which all of them share.
 
+[Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro) adds 12 more, for orders, billing, accounts, bookings and newsletters, with two more layouts. The library shows them as previews until Pro is installed.
+
 ### Brand Settings
 
 **Brand settings** hold your company name, logo, brand colour, website, support email and postal address. Every template, including your own, can read them as `BRAND`:

@@ -83,6 +83,7 @@
     "library.category.account": "Account",
     "library.category.all": "All",
     "library.category.billing": "Billing",
+    "library.category.bookings": "Bookings",
     "library.category.messages": "Messages",
     "library.category.newsletters": "Newsletters",
     "library.category.orders": "Orders",
