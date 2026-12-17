@@ -128,13 +128,21 @@ Core templates are sent by the users-permissions plugin, which fills in its own 
 | Messages | Contact form received, Simple message |
 | Newsletters | Weekly digest, Product update |
 
+![template library](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-10.png)
+
 Every email comes in the **Clean** design. **Use this design** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first email you use in a design also adds that design's layout as a base template (`library-clean` for Clean).
 
 [Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro) adds five more designs for every email: Bold, Modern, Editorial, Pop and Midnight. The swatches under each email preview them; until Pro is installed they show as pictures with a lock.
 
 ### Brand Settings
 
-**Brand settings** hold your company name, logo, an optional light logo for dark backgrounds, brand colour, website, support email and postal address. Every template, including your own, can read them as `BRAND`:
+**Brand settings** hold your company name, logo, an optional light logo for dark backgrounds, brand colour, website, support email and postal address.
+
+The preview next to the form updates as you type, before you save, so you can try a colour or logo first. Pick a design above the preview to see your brand in it, such as Midnight with a light logo.
+
+![brand settings with a live preview](https://raw.githubusercontent.com/dovespire/strapi-liquid-templates/main/docs/screenshots/screenshot-9.png)
+
+Every template, including your own, can read the settings as `BRAND`. **Brand variables**, under the form, lists each one with a copy button, ready to paste into a template:
 
 ```liquid
 <a href="{{ BRAND.websiteUrl }}" style="background: {{ BRAND.color }}; color: {{ BRAND.buttonTextColor }}">{{ BRAND.name }}</a>
@@ -151,7 +159,7 @@ Every email comes in the **Clean** design. **Use this design** adds an editable 
 | `BRAND.colorLight`, `BRAND.colorDark` | A lighter and a deeper brand colour, for dark backgrounds and gradients |
 | `BRAND.websiteUrl`, `BRAND.supportEmail` | Shown in the footer of the library templates |
 
-A `BRAND` key in a template's data wins over the settings. Saving the settings re-renders the core templates.
+The variables use the saved settings, not unsaved changes in the form. A `BRAND` key in a template's data wins over the settings. Saving the settings re-renders the core templates.
 
 ### How to Test
 
