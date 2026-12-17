@@ -1,0 +1,49 @@
+import type { Core } from '@strapi/strapi';
+import { errors } from '@strapi/utils';
+
+import type { TBrandService } from '../services/brand';
+import type { TLibraryService } from '../services/library';
+import { PLUGIN_ID } from '../utils/constants';
+import { validateBrandBody, validateUseLibraryBody } from '../validation';
+
+const library = ({ strapi }: { strapi: Core.Strapi }) => {
+  const libraryService = () => strapi.plugin(PLUGIN_ID).service('library') as TLibraryService;
+  const brandService = () => strapi.plugin(PLUGIN_ID).service('brand') as TBrandService;
+
+  return {
+    async find(ctx) {
+      ctx.body = { data: await libraryService().list() };
+    },
+
+    async preview(ctx) {
+      try {
+        ctx.body = await libraryService().preview(ctx.params.id);
+      } catch (error) {
+        if (error instanceof errors.NotFoundError) throw error;
+        throw new errors.ValidationError(
+          (error as Error)?.message || 'Could not render the template'
+        );
+      }
+    },
+
+    async use(ctx) {
+      const body = ctx.request.body ?? {};
+      await validateUseLibraryBody(body);
+
+      ctx.created(await libraryService().use(ctx.params.id, body));
+    },
+
+    async getBrand(ctx) {
+      ctx.body = { data: await brandService().get() };
+    },
+
+    async setBrand(ctx) {
+      const body = ctx.request.body ?? {};
+      await validateBrandBody(body);
+
+      ctx.body = { data: await brandService().set(body) };
+    },
+  };
+};
+
+export { library };

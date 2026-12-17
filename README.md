@@ -115,6 +115,40 @@ Once you're done with it, press on `Save` to save your core template.
 
 Core templates are sent by the users-permissions plugin, which fills in its own variables: `URL`, `SERVER_URL`, `ADMIN_URL`, `USER` and `CODE` (email confirmation) or `TOKEN` (reset password). Write them as `{{ URL }}` or `{{ USER.email }}`. Everything else (Liquid tags, filters, the base template) is rendered when you save the template. Editing or deleting a base template updates the core templates that use it.
 
+### Template Library
+
+**Template library** in the plugin's side menu has ready-made emails that work in Outlook, Gmail and Apple Mail, on desktop and phone:
+
+| Template | Use |
+|---|---|
+| Welcome | Greets a new user with three first steps |
+| Confirm your email | Strapi's email confirmation, or a custom template |
+| Reset password | Strapi's reset password email, or a custom template |
+| Sign-in code | A one-time code, with an optional sign-in link |
+| Contact form received | Confirms a message, with a copy of it |
+| Simple message | A heading, text and an optional button, all from your data |
+
+**Use this template** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first template you use also adds the **Clean layout** base template (`library-clean`), which all of them share.
+
+### Brand Settings
+
+**Brand settings** hold your company name, logo, brand colour, website, support email and postal address. Every template, including your own, can read them as `BRAND`:
+
+```liquid
+<a href="{{ BRAND.websiteUrl }}" style="background: {{ BRAND.color }}; color: {{ BRAND.buttonTextColor }}">{{ BRAND.name }}</a>
+```
+
+| Variable | Value |
+|---|---|
+| `BRAND.name`, `BRAND.address` | Company name and postal address |
+| `BRAND.logoUrl`, `BRAND.logoHeight` | Logo (PNG or JPG; most email apps don't show SVG) and its height in pixels |
+| `BRAND.color` | Brand colour, `#rrggbb` |
+| `BRAND.buttonTextColor` | White, or near-black on light brand colours |
+| `BRAND.colorSoft` | The brand colour mixed with white, for tinted backgrounds |
+| `BRAND.websiteUrl`, `BRAND.supportEmail` | Shown in the footer of the library templates |
+
+A `BRAND` key in a template's data wins over the settings. Saving the settings re-renders the core templates.
+
 ### How to Test
 
 Request a password reset for a user which was created under User collection type.
@@ -251,6 +285,8 @@ export default async ({ strapi }) => {
     onSendError(context, error) {},
     resolveTemplates: async () => ({ 'partials/footer': '<footer>{{ company }}</footer>' }),
     onTemplateSaved(event) {},
+    // Templates and layouts for the template library (apiVersion 2)
+    library: () => ({ layouts: [myLayout], templates: [myTemplate] }),
   };
 
   const unregister = extensions.register(extension);
@@ -261,7 +297,7 @@ export default async ({ strapi }) => {
 
 | Member | Behaviour |
 |---|---|
-| `apiVersion` | `1` for this API. It only goes up when something is added. |
+| `apiVersion` | `2` for this API (`2` added `library`). It only goes up when something is added. |
 | `register(extension)` | Throws if the name is missing or taken, or if another extension already registered a `transport` (only one is allowed). |
 | `unregister(name)`, `list()`, `getTransport()` | Remove an extension, list names in registration order, get the registered transport (`null` = the Strapi email plugin). |
 
@@ -294,6 +330,12 @@ Errors thrown in `afterSend`, `onSendError` and `onTemplateSaved` are logged and
 `resolveTemplates()` returns templates by name, available to `{% render %}` and `{% include %}` in every custom, base and core template, subject and text body, and in the admin preview. Prefix names, e.g. `partials/footer`: a prefixed name can never collide with a base template's reference ID.
 
 Core templates are rendered when they are saved, because users-permissions sends them itself. After the templates an extension returns change, call `strapi.plugin('liquid-templates').service('coreTemplate').refreshAll()` to re-render both core templates. Their subjects aren't re-rendered.
+
+### Template library
+
+`library()` returns `{ templates?, layouts? }` to add to the template library. A layout is `{ id, name, referenceId, bodyHtml }`: its HTML has a `{% block content %}`, and optionally `{% block preheader %}` and `{% block footer_note %}`. It becomes a base template with that reference ID the first time a template that uses it is added.
+
+A template is `{ id, name, description, category, layout, referenceId, subject, bodyHtml, sampleData }`, plus optionally `bodyText` and `coreTemplate` (`'email_confirmation'` or `'reset_password'`, when it only uses the variables users-permissions passes). The built-in templates and layouts can't be replaced: an extension's template or layout with an id that's already taken is skipped, and so is a template whose layout doesn't exist. `TLibraryTemplate` and `TLibraryLayout` are exported as types.
 
 ### Template saved events
 
@@ -337,7 +379,7 @@ Liquid Email Templates Pro is a separate paid plugin that works on top of this o
 
 It runs without a license key on local, development and staging sites. See [Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme) and [its documentation](https://dovespire.com/docs/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme).
 
-Until Pro is installed, the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
+Pro adds more templates and layouts to the template library. Until it's installed, they show there as pictures with a **Pro** mark, and the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
 
 ## 👍 Contribute
 

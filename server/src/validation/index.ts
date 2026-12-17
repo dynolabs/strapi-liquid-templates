@@ -13,8 +13,10 @@ const isEmailAddress = (value: string) => {
 const emailAddress = (label: string) =>
   yup
     .string()
-    .test('email-address', `Invalid "${label}" email address`, (value) =>
-      value === undefined || value === null || isEmailAddress(value)
+    .test(
+      'email-address',
+      `Invalid "${label}" email address`,
+      (value) => value === undefined || value === null || isEmailAddress(value)
     );
 
 /** One address or an array of addresses */
@@ -104,6 +106,51 @@ const sendEmailBody = yup.object().shape({
   data: yup.mixed().nullable(),
 });
 
+const HTTP_URL = /^https?:\/\/[^\s"'<>]+$/i;
+
+/** Empty, or an http(s) URL */
+const optionalUrl = (label: string) =>
+  yup
+    .string()
+    .nullable()
+    .test(
+      'url',
+      `"${label}" must start with http:// or https://`,
+      (value) => !value || HTTP_URL.test(value)
+    );
+
+const brandBody = yup.object().shape({
+  name: yup.string().nullable().max(100),
+  logoUrl: optionalUrl('logoUrl'),
+  logoHeight: yup.number().nullable().integer().min(16).max(120),
+  color: yup
+    .string()
+    .required()
+    .matches(/^#[0-9a-fA-F]{6}$/, 'color must be a hex colour like #3a4bd8'),
+  websiteUrl: optionalUrl('websiteUrl'),
+  supportEmail: yup
+    .string()
+    .nullable()
+    .test(
+      'email',
+      'Invalid "supportEmail" email address',
+      (value) => !value || SIMPLE_EMAIL.test(value)
+    ),
+  address: yup.string().nullable().max(300),
+});
+
+const useLibraryBody = yup.object().shape({
+  target: yup.string().oneOf(['custom', 'core']).nullable(),
+  name: yup.string().nullable().max(255),
+  referenceId: yup
+    .string()
+    .nullable()
+    .matches(REFERENCE_ID_REGEX, {
+      message: 'referenceId must be in kebab-case',
+      excludeEmptyString: true,
+    }),
+});
+
 /**
  * Throws a `ValidationError` when `body` doesn't match. Typed by hand: the inferred type
  * names yup's internals inside `@strapi/utils`, which declaration files can't reference.
@@ -115,6 +162,8 @@ const validateHtmlPreviewBody: TValidator = validateYupSchema(htmlPreviewBody);
 const validateEmailOptions: TValidator = validateYupSchema(emailOptions);
 const validateEmailTemplate: TValidator = validateYupSchema(emailTemplate);
 const validateSendEmailBody: TValidator = validateYupSchema(sendEmailBody);
+const validateBrandBody: TValidator = validateYupSchema(brandBody);
+const validateUseLibraryBody: TValidator = validateYupSchema(useLibraryBody);
 
 export {
   isJsonObject,
@@ -123,4 +172,6 @@ export {
   validateEmailOptions,
   validateEmailTemplate,
   validateSendEmailBody,
+  validateBrandBody,
+  validateUseLibraryBody,
 };

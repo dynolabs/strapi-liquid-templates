@@ -58,7 +58,8 @@
     "test:ts:front": "tsc -p admin/tsconfig.json --noEmit",
     "test:ts:back": "tsc -p server/tsconfig.json --noEmit",
     "test:unit": "vitest run",
-    "test:unit:watch": "vitest"
+    "test:unit:watch": "vitest",
+    "build:library": "node scripts/build-library.mjs"
   },
   "dependencies": {
     "@strapi/design-system": "^2.5.0",
@@ -79,6 +80,7 @@
     "@strapi/utils": "^5.66.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
+    "mjml": "^4",
     "prettier": "^3.5.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

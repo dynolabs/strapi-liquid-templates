@@ -93,6 +93,43 @@ export type TTemplateSavedEvent = {
   record: Record<string, unknown>;
 };
 
+/** A layout of the template library. It becomes a base template when a template that uses it is added. */
+export type TLibraryLayout = {
+  /** Unique id, e.g. `clean` */
+  id: string;
+  name: string;
+  /** Reference ID of the base template it becomes */
+  referenceId: string;
+  /** Liquid HTML with `{% block content %}` (and optionally `preheader` and `footer_note` blocks) */
+  bodyHtml: string;
+};
+
+/** A ready-made template of the template library */
+export type TLibraryTemplate = {
+  /** Unique id, e.g. `welcome` */
+  id: string;
+  name: string;
+  description: string;
+  /** e.g. `account`, `orders`, `billing`, `messages`, `newsletters` */
+  category: string;
+  /** Id of a library layout */
+  layout: string;
+  /** Reference ID the copy gets (a number is added when it's taken) */
+  referenceId: string;
+  subject: string;
+  bodyHtml: string;
+  bodyText?: string;
+  sampleData: TTemplateData;
+  /** Also usable as this users-permissions email */
+  coreTemplate?: 'email_confirmation' | 'reset_password';
+};
+
+/** What an extension adds to the template library */
+export type TLibraryContribution = {
+  templates?: TLibraryTemplate[];
+  layouts?: TLibraryLayout[];
+};
+
 export type TLiquidTemplatesExtension = {
   /** Unique name, e.g. the extension's plugin id */
   name: string;
@@ -108,4 +145,6 @@ export type TLiquidTemplatesExtension = {
   resolveTemplates?(): Record<string, string> | Promise<Record<string, string>>;
   /** Runs after a template is created, updated or deleted. Errors are logged and ignored. */
   onTemplateSaved?(event: TTemplateSavedEvent): void | Promise<void>;
+  /** Templates and layouts to add to the template library (extension API 2) */
+  library?(): TLibraryContribution | Promise<TLibraryContribution>;
 };

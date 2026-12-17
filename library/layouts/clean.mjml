@@ -1,0 +1,49 @@
+<!--
+  Clean: the layout of the free library templates.
+  Templates fill {% block content %}, and optionally {% block preheader %} and {% block footer_note %}.
+  BRAND holds the brand settings. Run `yarn build:library` after changing this file.
+-->
+<mjml>
+  <mj-head>
+    <mj-title>{{ BRAND.name }}</mj-title>
+    <mj-preview>{% block preheader %}{% endblock %}</mj-preview>
+    <mj-raw>
+      <meta name="color-scheme" content="light">
+      <meta name="supported-color-schemes" content="light">
+    </mj-raw>
+    <mj-attributes>
+      <mj-all font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" />
+      <mj-text color="#4b5563" font-size="15px" line-height="1.65" padding="0" />
+    </mj-attributes>
+    <mj-style>
+      a { color: inherit; }
+      @media only screen and (max-width: 480px) {
+        .lt-card > table > tbody > tr > td { padding: 32px 24px !important; }
+        .lt-outer > table > tbody > tr > td { padding-left: 12px !important; padding-right: 12px !important; }
+      }
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="#f3f4f6" width="600px">
+    <mj-section css-class="lt-outer" padding="40px 0 24px">
+      <mj-column>
+        <mj-text padding="0 8px" font-size="16px" font-weight="600" color="#111827" line-height="1.3">
+          {% if BRAND.websiteUrl != blank %}<a href="{{ BRAND.websiteUrl }}" target="_blank" style="color: #111827; text-decoration: none">{% endif %}{% if BRAND.logoUrl != blank %}<img src="{{ BRAND.logoUrl }}" alt="{{ BRAND.name }}" height="{{ BRAND.logoHeight }}" style="display: block; height: {{ BRAND.logoHeight }}px; width: auto; max-width: 240px; border: 0; outline: none">{% else %}{{ BRAND.name }}{% endif %}{% if BRAND.websiteUrl != blank %}</a>{% endif %}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section css-class="lt-card" background-color="#ffffff" border="1px solid #e8eaef" border-radius="10px" padding="48px 56px">
+      <mj-column>
+        <mj-text>{% block content %}{% endblock %}</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section css-class="lt-outer" padding="28px 8px 48px">
+      <mj-column>
+        <mj-text font-size="12px" line-height="1.6" color="#6b7280">
+          {% capture footer_note %}{% block footer_note %}{% endblock %}{% endcapture %}{% if footer_note != blank %}<p style="margin: 0 0 10px">{{ footer_note }}</p>{% endif %}
+          <p style="margin: 0"><strong style="color: #4b5563; font-weight: 600">{{ BRAND.name }}</strong>{% if BRAND.address != blank %} · {{ BRAND.address }}{% endif %}</p>
+          {% if BRAND.websiteUrl != blank or BRAND.supportEmail != blank %}<p style="margin: 4px 0 0">{% if BRAND.websiteUrl != blank %}<a href="{{ BRAND.websiteUrl }}" target="_blank" style="color: #6b7280">{{ BRAND.websiteUrl | remove_first: 'https://' | remove_first: 'http://' }}</a>{% endif %}{% if BRAND.websiteUrl != blank and BRAND.supportEmail != blank %} · {% endif %}{% if BRAND.supportEmail != blank %}<a href="mailto:{{ BRAND.supportEmail }}" style="color: #6b7280">{{ BRAND.supportEmail }}</a>{% endif %}</p>{% endif %}
+        </mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
