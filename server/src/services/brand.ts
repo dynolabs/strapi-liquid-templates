@@ -154,6 +154,14 @@ const brand = ({ strapi }: { strapi: Core.Strapi }) => {
       const settings = await service.get();
       return { ...settings, ...derivedColors(settings.color) };
     },
+
+    /** The globals with unsaved changes on top of the saved settings, for a live preview */
+    async getDraftGlobals(draft: unknown): Promise<TBrandGlobals> {
+      const saved = await service.get();
+      const changes = clean(draft);
+      const settings = { ...saved, ...changes, name: changes.name || saved.name };
+      return { ...settings, ...derivedColors(settings.color) };
+    },
   };
 
   return service;

@@ -83,6 +83,24 @@ describe('brand settings', () => {
     await service('brand').set({ name: 'Acme', color: '#3a4bd8' });
     expect(getStoreValue().reset_password.options.message).toBe('<p>Acme</p>');
   });
+
+  it('previews unsaved changes without saving them', async () => {
+    const { service } = createStrapiMock({ coreTemplates: coreTemplates() });
+    await service('brand').set({ name: 'Acme', color: '#3a4bd8' });
+
+    const { html } = await service('library').preview('welcome', undefined, {
+      name: 'Draft Co',
+      color: '#0e7c66',
+    });
+    expect(html).toContain('Draft Co');
+    expect(html).toContain('#0e7c66');
+
+    const blankName = await service('brand').getDraftGlobals({ name: '' });
+    expect(blankName.name).toBe('Acme');
+    expect(blankName.colorDark).toBe(derivedColors('#3a4bd8').colorDark);
+
+    expect(await service('brand').get()).toMatchObject({ name: 'Acme', color: '#3a4bd8' });
+  });
 });
 
 const STUB_LAYOUT =

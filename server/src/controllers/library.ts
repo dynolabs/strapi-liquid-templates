@@ -4,7 +4,7 @@ import { errors } from '@strapi/utils';
 import type { TBrandService } from '../services/brand';
 import type { TLibraryService } from '../services/library';
 import { PLUGIN_ID } from '../utils/constants';
-import { validateBrandBody, validateUseLibraryBody } from '../validation';
+import { validateBrandBody, validateBrandPreviewBody, validateUseLibraryBody } from '../validation';
 
 const library = ({ strapi }: { strapi: Core.Strapi }) => {
   const libraryService = () => strapi.plugin(PLUGIN_ID).service('library') as TLibraryService;
@@ -27,11 +27,31 @@ const library = ({ strapi }: { strapi: Core.Strapi }) => {
       }
     },
 
+    /** Previews unsaved brand settings, so the Brand settings page updates as you type */
+    async previewDraft(ctx) {
+      const body = ctx.request.body ?? {};
+      await validateBrandPreviewBody(body);
+      try {
+        ctx.body = await libraryService().preview(
+          ctx.params.id,
+          body.design || undefined,
+          body.brand
+        );
+      } catch (error) {
+        if (error instanceof errors.NotFoundError) throw error;
+        throw new errors.ValidationError(
+          (error as Error)?.message || 'Could not render the template'
+        );
+      }
+    },
+
     async use(ctx) {
       const body = ctx.request.body ?? {};
       await validateUseLibraryBody(body);
 
-      ctx.created(await libraryService().use(ctx.params.id, { ...body, design: body.design || undefined }));
+      ctx.created(
+        await libraryService().use(ctx.params.id, { ...body, design: body.design || undefined })
+      );
     },
 
     async getBrand(ctx) {

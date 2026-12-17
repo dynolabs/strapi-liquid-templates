@@ -140,6 +140,11 @@ const brandBody = yup.object().shape({
   address: yup.string().nullable().max(300),
 });
 
+const brandPreviewBody = yup.object().shape({
+  design: yup.string().nullable().max(100),
+  brand: brandBody.required(),
+});
+
 const useLibraryBody = yup.object().shape({
   design: yup.string().nullable().max(100),
   target: yup.string().oneOf(['custom', 'core']).nullable(),
@@ -165,6 +170,7 @@ const validateEmailOptions: TValidator = validateYupSchema(emailOptions);
 const validateEmailTemplate: TValidator = validateYupSchema(emailTemplate);
 const validateSendEmailBody: TValidator = validateYupSchema(sendEmailBody);
 const validateBrandBody: TValidator = validateYupSchema(brandBody);
+const validateBrandPreviewBody: TValidator = validateYupSchema(brandPreviewBody);
 const validateUseLibraryBody: TValidator = validateYupSchema(useLibraryBody);
 
 export {
@@ -175,5 +181,6 @@ export {
   validateEmailTemplate,
   validateSendEmailBody,
   validateBrandBody,
+  validateBrandPreviewBody,
   validateUseLibraryBody,
 };

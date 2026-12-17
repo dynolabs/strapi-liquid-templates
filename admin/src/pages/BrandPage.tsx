@@ -10,6 +10,8 @@ import {
   Loader,
   Main,
   NumberInput,
+  SingleSelect,
+  SingleSelectOption,
   Textarea,
   TextInput,
   Typography,
@@ -30,7 +32,7 @@ import { SideNavBar } from '../components/SideNavBar';
 import { useMessage } from '../hooks/useMessage';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
-import { libraryUrl, type TBrand } from '../utils/library';
+import { DEFAULT_DESIGN, libraryUrl, type TBrand, type TLibraryDesign } from '../utils/library';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const BRAND_VARIABLES = [
@@ -50,6 +52,9 @@ const BRAND_VARIABLES = [
 const URL_PATTERN = /^https?:\/\/[^\s"'<>]+$/i;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
+/** How long typing pauses before the preview re-renders */
+const PREVIEW_DELAY = 350;
+
 const validate = (values: TBrand) => {
   const errors: Partial<Record<keyof TBrand, string>> = {};
   if (!HEX.test(values.color)) errors.color = 'brand.error.color';
@@ -68,7 +73,7 @@ const validate = (values: TBrand) => {
 const BrandPage = () => {
   const getMessage = useMessage();
   const queryClient = useQueryClient();
-  const { get, put } = useFetchClient();
+  const { get, post, put } = useFetchClient();
   const { toggleNotification } = useNotification();
   const { formatAPIError } = useAPIErrorHandler();
   const {
@@ -79,14 +84,11 @@ const BrandPage = () => {
     const { data } = await get<{ data: TBrand }>(`/${PLUGIN_ID}/brand`);
     return data.data;
   });
-  const preview = useQuery(
-    ['liquid-library-preview', 'welcome', JSON.stringify(brand.data ?? {})],
-    async () => {
-      const { data } = await get<{ html: string }>(libraryUrl('/welcome/preview'));
-      return data.html;
-    },
-    { enabled: Boolean(brand.data) }
-  );
+  const library = useQuery(['liquid-library'], async () => {
+    const { data } = await get<{ data: { designs: TLibraryDesign[] } }>(libraryUrl());
+    return data.data;
+  });
+  const designs = library.data?.designs ?? [];
 
   const [values, setValues] = useState<TBrand | null>(null);
   useEffect(() => {
@@ -95,6 +97,28 @@ const BrandPage = () => {
 
   const errors = values ? validate(values) : {};
   const hasErrors = Object.keys(errors).length > 0;
+
+  // The preview shows the form as it is, unsaved changes included. It waits for a
+  // pause in typing, and keeps the last good render while a value is invalid.
+  const [design, setDesign] = useState(DEFAULT_DESIGN);
+  const [draft, setDraft] = useState<TBrand | null>(null);
+  useEffect(() => {
+    if (!values || hasErrors) return undefined;
+    const timer = setTimeout(() => setDraft(values), PREVIEW_DELAY);
+    return () => clearTimeout(timer);
+  }, [values, hasErrors]);
+
+  const preview = useQuery(
+    ['liquid-brand-preview', design, JSON.stringify(draft)],
+    async () => {
+      const { data } = await post<{ html: string }>(libraryUrl('/welcome/preview'), {
+        design,
+        brand: draft,
+      });
+      return data.html;
+    },
+    { enabled: Boolean(draft), keepPreviousData: true }
+  );
 
   const save = useMutation(
     async () => {
@@ -273,9 +297,32 @@ const BrandPage = () => {
               <Grid.Item col={7} s={12} direction="column" alignItems="stretch">
                 <Box background="neutral0" hasRadius shadow="tableShadow" padding={4}>
                   <Flex direction="column" alignItems="stretch" gap={3}>
-                    <Typography variant="sigma" textColor="neutral600">
-                      {getMessage('brand.preview')}
-                    </Typography>
+                    <Flex justifyContent="space-between" alignItems="flex-end" gap={4} wrap="wrap">
+                      <Flex direction="column" alignItems="flex-start" gap={1}>
+                        <Typography variant="sigma" textColor="neutral600">
+                          {getMessage('brand.preview')}
+                        </Typography>
+                        <Typography variant="pi" textColor="neutral600">
+                          {getMessage('brand.preview.hint')}
+                        </Typography>
+                      </Flex>
+                      {designs.length > 1 && (
+                        <Box minWidth="180px">
+                          <SingleSelect
+                            aria-label={getMessage('brand.preview.design')}
+                            size="S"
+                            value={design}
+                            onChange={(value: string | number) => setDesign(String(value))}
+                          >
+                            {designs.map((option) => (
+                              <SingleSelectOption key={option.id} value={option.id}>
+                                {option.name}
+                              </SingleSelectOption>
+                            ))}
+                          </SingleSelect>
+                        </Box>
+                      )}
+                    </Flex>
                     <Box
                       hasRadius
                       overflow="hidden"

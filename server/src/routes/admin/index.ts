@@ -43,6 +43,14 @@ export default {
     },
     {
       method: 'POST',
+      path: '/library/:id/preview',
+      handler: 'library.previewDraft',
+      config: {
+        policies: [can('read')],
+      },
+    },
+    {
+      method: 'POST',
       path: '/library/:id/use',
       handler: 'library.use',
       config: {

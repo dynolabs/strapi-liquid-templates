@@ -7,6 +7,7 @@ import { LIBRARY_EMAILS } from '../library/emails';
 import { renderEmail } from '../library/render';
 import { LIQUID_BASE_TEMPLATE_UID, LIQUID_TEMPLATE_UID, PLUGIN_ID } from '../utils/constants';
 import { renderString, renderTemplate } from '../utils/render';
+import type { TBrandService } from './brand';
 import type { TExtensionsService } from './extensions';
 
 /** Where each core template opens in the admin */
@@ -127,10 +128,19 @@ const library = ({ strapi }: { strapi: Core.Strapi }) => {
       };
     },
 
-    /** Renders a library email in a design, with its sample data and the brand settings */
-    async preview(id: string, designId?: string) {
+    /**
+     * Renders a library email in a design, with its sample data and the brand settings.
+     * `brand` previews unsaved changes on top of the saved settings.
+     */
+    async preview(id: string, designId?: string, brand?: unknown) {
       const { email, design, bodyHtml } = await find(id, designId);
       const options = await extensions().getRenderOptions();
+      if (brand) {
+        options.globals = {
+          ...options.globals,
+          BRAND: await (pluginService('brand') as TBrandService).getDraftGlobals(brand),
+        };
+      }
 
       return {
         subject: (await renderString(email.subject, email.sampleData, options)).trim(),
