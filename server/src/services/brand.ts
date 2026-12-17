@@ -6,6 +6,8 @@ import { PLUGIN_ID } from '../utils/constants';
 export type TBrand = {
   name: string;
   logoUrl: string;
+  /** A light version of the logo, for designs with a dark background */
+  logoOnDarkUrl: string;
   /** Height of the logo in emails, in pixels */
   logoHeight: number;
   /** Main colour, as #rrggbb */
@@ -21,11 +23,16 @@ export type TBrandGlobals = TBrand & {
   buttonTextColor: string;
   /** `color` mixed with white, for tinted backgrounds */
   colorSoft: string;
+  /** A lighter `color`, for text and icons on dark backgrounds */
+  colorLight: string;
+  /** A deeper `color`, for gradients and dark bands */
+  colorDark: string;
 };
 
 export const DEFAULT_BRAND: TBrand = {
   name: 'Your Company',
   logoUrl: '',
+  logoOnDarkUrl: '',
   logoHeight: 32,
   color: '#3a4bd8',
   websiteUrl: '',
@@ -70,13 +77,43 @@ export const tint = (color: string, amount = 0.12) =>
     )
     .join('');
 
+/** Mixes a colour with a deep navy; `amount` is the share of the colour */
+export const shade = (color: string, amount = 0.62) => {
+  const navy = channels('#0b1020');
+  return (
+    '#' +
+    channels(color)
+      .map((value, index) =>
+        Math.round(navy[index] + (value - navy[index]) * amount)
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+  );
+};
+
+/** The colours worked out from the brand colour */
+export const derivedColors = (color: string) => ({
+  buttonTextColor: buttonTextColor(color),
+  colorSoft: tint(color),
+  colorLight: tint(color, 0.6),
+  colorDark: shade(color),
+});
+
 /** Keeps known keys with values of the right type */
 const clean = (value: unknown): Partial<TBrand> => {
   if (!value || typeof value !== 'object') return {};
   const input = value as Record<string, unknown>;
   const result: Partial<TBrand> = {};
 
-  for (const key of ['name', 'logoUrl', 'websiteUrl', 'supportEmail', 'address'] as const) {
+  for (const key of [
+    'name',
+    'logoUrl',
+    'logoOnDarkUrl',
+    'websiteUrl',
+    'supportEmail',
+    'address',
+  ] as const) {
     if (typeof input[key] === 'string') result[key] = (input[key] as string).trim();
   }
   if (typeof input.color === 'string' && HEX.test(input.color.trim())) {
@@ -115,11 +152,7 @@ const brand = ({ strapi }: { strapi: Core.Strapi }) => {
 
     async getGlobals(): Promise<TBrandGlobals> {
       const settings = await service.get();
-      return {
-        ...settings,
-        buttonTextColor: buttonTextColor(settings.color),
-        colorSoft: tint(settings.color),
-      };
+      return { ...settings, ...derivedColors(settings.color) };
     },
   };
 

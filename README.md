@@ -117,24 +117,24 @@ Core templates are sent by the users-permissions plugin, which fills in its own 
 
 ### Template Library
 
-**Template library** in the plugin's side menu has ready-made emails that work in Outlook, Gmail and Apple Mail, on desktop and phone:
+**Template library** in the plugin's side menu has 18 ready-made emails that work in Outlook, Gmail and Apple Mail, on desktop and phone:
 
-| Template | Use |
+| Category | Emails |
 |---|---|
-| Welcome | Greets a new user with three first steps |
-| Confirm your email | Strapi's email confirmation, or a custom template |
-| Reset password | Strapi's reset password email, or a custom template |
-| Sign-in code | A one-time code, with an optional sign-in link |
-| Contact form received | Confirms a message, with a copy of it |
-| Simple message | A heading, text and an optional button, all from your data |
+| Account | Welcome, Confirm your email, Reset password, Sign-in code, Team invite, New sign-in alert, Password changed |
+| Orders | Order confirmation, Shipping update, Refund issued |
+| Billing | Payment failed, Invoice, Trial ending |
+| Bookings | Booking confirmation |
+| Messages | Contact form received, Simple message |
+| Newsletters | Weekly digest, Product update |
 
-**Use this template** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first template you use also adds the **Clean layout** base template (`library-clean`), which all of them share.
+Every email comes in the **Clean** design. **Use this design** adds an editable copy to your custom templates, with sample data, and opens it. For *Confirm your email* and *Reset password* you can instead replace the email Strapi sends. The first email you use in a design also adds that design's layout as a base template (`library-clean` for Clean).
 
-[Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro) adds 12 more, for orders, billing, accounts, bookings and newsletters, with two more layouts. The library shows them as previews until Pro is installed.
+[Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro) adds five more designs for every email: Bold, Modern, Editorial, Pop and Midnight. The swatches under each email preview them; until Pro is installed they show as pictures with a lock.
 
 ### Brand Settings
 
-**Brand settings** hold your company name, logo, brand colour, website, support email and postal address. Every template, including your own, can read them as `BRAND`:
+**Brand settings** hold your company name, logo, an optional light logo for dark backgrounds, brand colour, website, support email and postal address. Every template, including your own, can read them as `BRAND`:
 
 ```liquid
 <a href="{{ BRAND.websiteUrl }}" style="background: {{ BRAND.color }}; color: {{ BRAND.buttonTextColor }}">{{ BRAND.name }}</a>
@@ -144,9 +144,11 @@ Core templates are sent by the users-permissions plugin, which fills in its own 
 |---|---|
 | `BRAND.name`, `BRAND.address` | Company name and postal address |
 | `BRAND.logoUrl`, `BRAND.logoHeight` | Logo (PNG or JPG; most email apps don't show SVG) and its height in pixels |
+| `BRAND.logoOnDarkUrl` | A light version of the logo, for designs with a dark or coloured header (optional) |
 | `BRAND.color` | Brand colour, `#rrggbb` |
 | `BRAND.buttonTextColor` | White, or near-black on light brand colours |
 | `BRAND.colorSoft` | The brand colour mixed with white, for tinted backgrounds |
+| `BRAND.colorLight`, `BRAND.colorDark` | A lighter and a deeper brand colour, for dark backgrounds and gradients |
 | `BRAND.websiteUrl`, `BRAND.supportEmail` | Shown in the footer of the library templates |
 
 A `BRAND` key in a template's data wins over the settings. Saving the settings re-renders the core templates.
@@ -287,8 +289,8 @@ export default async ({ strapi }) => {
     onSendError(context, error) {},
     resolveTemplates: async () => ({ 'partials/footer': '<footer>{{ company }}</footer>' }),
     onTemplateSaved(event) {},
-    // Templates and layouts for the template library (apiVersion 2)
-    library: () => ({ layouts: [myLayout], templates: [myTemplate] }),
+    // Designs and emails for the template library (apiVersion 2)
+    library: () => ({ designs: [myDesign], emails: [myEmail] }),
   };
 
   const unregister = extensions.register(extension);
@@ -335,9 +337,13 @@ Core templates are rendered when they are saved, because users-permissions sends
 
 ### Template library
 
-`library()` returns `{ templates?, layouts? }` to add to the template library. A layout is `{ id, name, referenceId, bodyHtml }`: its HTML has a `{% block content %}`, and optionally `{% block preheader %}` and `{% block footer_note %}`. It becomes a base template with that reference ID the first time a template that uses it is added.
+`library()` returns `{ designs?, emails? }` to add to the template library. Every email is available in every design.
 
-A template is `{ id, name, description, category, layout, referenceId, subject, bodyHtml, sampleData }`, plus optionally `bodyText` and `coreTemplate` (`'email_confirmation'` or `'reset_password'`, when it only uses the variables users-permissions passes). The built-in templates and layouts can't be replaced: an extension's template or layout with an id that's already taken is skipped, and so is a template whose layout doesn't exist. `TLibraryTemplate` and `TLibraryLayout` are exported as types.
+An email is content, not HTML: `{ id, name, description, category, subject, preheader, hero, blocks, footerNote, sampleData }`, plus optionally `coreTemplate` (`'email_confirmation'` or `'reset_password'`, when it only uses the variables users-permissions passes). `hero` is `{ label?, tone?, title, intro?, figure? }`, and `blocks` is a list of blocks such as `text`, `button`, `steps`, `details`, `items`, `totals`, `code` and `stories`. Any block can have an `if` with a Liquid condition. Text is Liquid.
+
+A design is `{ id, name, description, referenceId, layoutHtml, theme, swatch }`. Its layout has `{% block hero %}` and `{% block content %}`, and optionally `{% block preheader %}` and `{% block footer_note %}`; it becomes a base template with that reference ID the first time an email in that design is used. The theme sets fonts, colours, corners, buttons and how blocks look. A theme with `hero` colours has the hero on a band of colour.
+
+The built-in emails and designs can't be replaced: an extension's email or design with an id that's already taken is skipped. `TLibraryEmail`, `TLibraryBlock`, `TLibraryDesign` and `TLibraryTheme` are exported as types.
 
 ### Template saved events
 
@@ -381,7 +387,7 @@ Liquid Email Templates Pro is a separate paid plugin that works on top of this o
 
 It runs without a license key on local, development and staging sites. See [Liquid Email Templates Pro](https://dovespire.com/products/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme) and [its documentation](https://dovespire.com/docs/liquid-templates-pro?utm_source=liquid-templates&utm_medium=readme).
 
-Pro adds more templates and layouts to the template library. Until it's installed, they show there as pictures with a **Pro** mark, and the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
+Pro adds five more designs to the template library. Until it's installed, they show there as pictures with a lock, and the plugin's side menu has a **Pro** section with a page about it. **Hide Pro from the menu** on that page removes the section in that browser. The plugin sends nothing anywhere.
 
 ## 👍 Contribute
 

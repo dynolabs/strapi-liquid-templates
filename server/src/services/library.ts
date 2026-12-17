@@ -1,8 +1,10 @@
 import type { Core } from '@strapi/strapi';
 import { errors } from '@strapi/utils';
 
-import type { TLibraryLayout, TLibraryTemplate } from '../extensions/types';
-import { CLEAN_LAYOUT, FREE_TEMPLATES } from '../library/templates';
+import type { TLibraryDesign, TLibraryEmail } from '../extensions/types';
+import { CLEAN_DESIGN } from '../library/designs';
+import { LIBRARY_EMAILS } from '../library/emails';
+import { renderEmail } from '../library/render';
 import { LIQUID_BASE_TEMPLATE_UID, LIQUID_TEMPLATE_UID, PLUGIN_ID } from '../utils/constants';
 import { renderString, renderTemplate } from '../utils/render';
 import type { TExtensionsService } from './extensions';
@@ -14,58 +16,77 @@ const CORE_REFERENCE_IDS = {
 } as const;
 
 export const FREE_SOURCE = 'liquid-templates';
+export const DEFAULT_DESIGN = CLEAN_DESIGN.id;
 
-type TTemplateWithSource = TLibraryTemplate & { source: string };
+type TWithSource<T> = T & { source: string };
 
 export type TUseLibraryTemplate = {
+  /** Id of the design; Clean by default */
+  design?: string;
   /** `custom` adds a custom template; `core` replaces the users-permissions email */
   target?: 'custom' | 'core';
   name?: string;
   referenceId?: string;
 };
 
+const isDesign = (design: Partial<TLibraryDesign> | undefined): design is TLibraryDesign =>
+  Boolean(
+    design?.id && design.referenceId && typeof design.layoutHtml === 'string' && design.theme
+  );
+
+const isEmail = (email: Partial<TLibraryEmail> | undefined): email is TLibraryEmail =>
+  Boolean(email?.id && email.hero?.title && Array.isArray(email.blocks));
+
 const library = ({ strapi }: { strapi: Core.Strapi }) => {
   const extensions = () => strapi.plugin(PLUGIN_ID).service('extensions') as TExtensionsService;
   const pluginService = (name: string) => strapi.plugin(PLUGIN_ID).service(name);
 
-  /** The free templates first, then the extensions'. The first template or layout with an id wins. */
+  /** The free designs and emails first, then the extensions'. The first with an id wins. */
   const load = async () => {
     const contributed = await extensions().resolveLibrary();
-    const layouts = new Map<string, TLibraryLayout>();
-    const templates = new Map<string, TTemplateWithSource>();
+    const designs = new Map<string, TWithSource<TLibraryDesign>>();
+    const emails = new Map<string, TWithSource<TLibraryEmail>>();
 
-    for (const layout of [CLEAN_LAYOUT, ...contributed.layouts]) {
-      if (layout?.id && !layouts.has(layout.id)) layouts.set(layout.id, layout);
+    for (const design of [{ ...CLEAN_DESIGN, source: FREE_SOURCE }, ...contributed.designs]) {
+      if (isDesign(design) && !designs.has(design.id)) designs.set(design.id, design);
     }
-    for (const template of [
-      ...FREE_TEMPLATES.map((template) => ({ ...template, source: FREE_SOURCE })),
-      ...contributed.templates,
+    for (const email of [
+      ...LIBRARY_EMAILS.map((email) => ({ ...email, source: FREE_SOURCE })),
+      ...contributed.emails,
     ]) {
-      if (template?.id && !templates.has(template.id) && layouts.has(template.layout)) {
-        templates.set(template.id, template);
-      }
+      if (isEmail(email) && !emails.has(email.id)) emails.set(email.id, email);
     }
-    return { layouts, templates };
+    return { designs, emails };
   };
 
-  const find = async (id: string) => {
-    const { layouts, templates } = await load();
-    const template = templates.get(id);
-    if (!template) throw new errors.NotFoundError('Library template not found');
-    return { template, layout: layouts.get(template.layout) as TLibraryLayout };
+  /** An email in a design, as a template */
+  const find = async (id: string, designId = DEFAULT_DESIGN) => {
+    const { designs, emails } = await load();
+    const email = emails.get(id);
+    if (!email) throw new errors.NotFoundError('Library email not found');
+    const design = designs.get(designId);
+    if (!design) throw new errors.NotFoundError('Library design not found');
+
+    return {
+      email,
+      design,
+      bodyHtml: renderEmail(email, design.theme),
+      referenceId: design.id === DEFAULT_DESIGN ? email.id : `${email.id}-${design.id}`,
+      name: design.id === DEFAULT_DESIGN ? email.name : `${email.name} (${design.name})`,
+    };
   };
 
-  /** The layout's base template; created the first time a template that uses it is added */
-  const ensureBaseTemplate = async (layout: TLibraryLayout) => {
+  /** The design's base template; created the first time one of its emails is added */
+  const ensureBaseTemplate = async (design: TLibraryDesign) => {
     const existing = await strapi.db
       .query(LIQUID_BASE_TEMPLATE_UID)
-      .findOne({ where: { referenceId: layout.referenceId } });
+      .findOne({ where: { referenceId: design.referenceId } });
     if (existing) return existing;
 
     return pluginService('liquidBaseTemplate').create({
-      referenceId: layout.referenceId,
-      name: `${layout.name} layout`,
-      bodyHtml: layout.bodyHtml,
+      referenceId: design.referenceId,
+      name: `${design.name} layout`,
+      bodyHtml: design.layoutHtml,
     });
   };
 
@@ -83,66 +104,85 @@ const library = ({ strapi }: { strapi: Core.Strapi }) => {
 
   return {
     async list() {
-      const { layouts, templates } = await load();
+      const { designs, emails } = await load();
 
-      return [...templates.values()].map(({ bodyHtml, bodyText, sampleData, ...template }) => ({
-        ...template,
-        layoutName: layouts.get(template.layout)?.name ?? template.layout,
-      }));
+      return {
+        designs: [...designs.values()].map(({ id, name, description, swatch, source }) => ({
+          id,
+          name,
+          description,
+          swatch,
+          source,
+        })),
+        emails: [...emails.values()].map(
+          ({ id, name, description, category, coreTemplate, source }) => ({
+            id,
+            name,
+            description,
+            category,
+            coreTemplate,
+            source,
+          })
+        ),
+      };
     },
 
-    /** Renders a library template with its sample data and the brand settings */
-    async preview(id: string) {
-      const { template, layout } = await find(id);
+    /** Renders a library email in a design, with its sample data and the brand settings */
+    async preview(id: string, designId?: string) {
+      const { email, design, bodyHtml } = await find(id, designId);
       const options = await extensions().getRenderOptions();
 
       return {
-        subject: (await renderString(template.subject, template.sampleData, options)).trim(),
+        subject: (await renderString(email.subject, email.sampleData, options)).trim(),
         html: await renderTemplate({
-          template: template.bodyHtml,
-          baseTemplate: { referenceId: layout.referenceId, bodyHtml: layout.bodyHtml },
-          data: template.sampleData,
+          template: bodyHtml,
+          baseTemplate: { referenceId: design.referenceId, bodyHtml: design.layoutHtml },
+          data: email.sampleData,
           ...options,
         }),
       };
     },
 
     /**
-     * Copies a library template into the user's templates, with its layout as a
-     * base template. Returns where the copy is.
+     * Copies a library email, in a design, into the user's templates, with the
+     * design's layout as a base template. Returns where the copy is.
      */
-    async use(id: string, { target = 'custom', name, referenceId }: TUseLibraryTemplate = {}) {
-      const { template, layout } = await find(id);
-      const sampleData = JSON.stringify(template.sampleData ?? {}, null, 2);
+    async use(
+      id: string,
+      { design: designId, target = 'custom', name, referenceId }: TUseLibraryTemplate = {}
+    ) {
+      const found = await find(id, designId);
+      const { email, design, bodyHtml } = found;
+      const sampleData = JSON.stringify(email.sampleData ?? {}, null, 2);
 
       if (target === 'core') {
-        if (!template.coreTemplate) {
+        if (!email.coreTemplate) {
           throw new errors.ValidationError(
             'This template cannot replace a users-permissions email'
           );
         }
-        const baseTemplate = await ensureBaseTemplate(layout);
-        await pluginService('coreTemplate').update(template.coreTemplate, {
-          subject: template.subject,
-          bodyHtml: template.bodyHtml,
+        const baseTemplate = await ensureBaseTemplate(design);
+        await pluginService('coreTemplate').update(email.coreTemplate, {
+          subject: email.subject,
+          bodyHtml,
           sampleData,
           baseTemplate: baseTemplate.id,
         });
-        return { type: 'core', referenceId: CORE_REFERENCE_IDS[template.coreTemplate] };
+        return { type: 'core', referenceId: CORE_REFERENCE_IDS[email.coreTemplate] };
       }
 
       if (referenceId && (await isTaken(referenceId))) {
         throw new errors.ValidationError('Reference ID already exists');
       }
-      const finalReferenceId = referenceId || (await freeReferenceId(template.referenceId));
-      const baseTemplate = await ensureBaseTemplate(layout);
+      const finalReferenceId = referenceId || (await freeReferenceId(found.referenceId));
+      const baseTemplate = await ensureBaseTemplate(design);
 
       const created = await pluginService('liquidTemplate').create({
         referenceId: finalReferenceId,
-        name: name || template.name,
-        subject: template.subject,
-        bodyHtml: template.bodyHtml,
-        bodyText: template.bodyText ?? null,
+        name: name || found.name,
+        subject: email.subject,
+        bodyHtml,
+        bodyText: null,
         sampleData,
         baseTemplate: baseTemplate.id,
       });

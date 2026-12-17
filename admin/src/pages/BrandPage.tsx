@@ -38,7 +38,10 @@ const BRAND_VARIABLES = [
   'color',
   'buttonTextColor',
   'colorSoft',
+  'colorLight',
+  'colorDark',
   'logoUrl',
+  'logoOnDarkUrl',
   'logoHeight',
   'websiteUrl',
   'supportEmail',
@@ -51,6 +54,8 @@ const validate = (values: TBrand) => {
   const errors: Partial<Record<keyof TBrand, string>> = {};
   if (!HEX.test(values.color)) errors.color = 'brand.error.color';
   if (values.logoUrl && !URL_PATTERN.test(values.logoUrl)) errors.logoUrl = 'brand.error.url';
+  if (values.logoOnDarkUrl && !URL_PATTERN.test(values.logoOnDarkUrl))
+    errors.logoOnDarkUrl = 'brand.error.url';
   if (values.websiteUrl && !URL_PATTERN.test(values.websiteUrl))
     errors.websiteUrl = 'brand.error.url';
   if (values.supportEmail && !EMAIL.test(values.supportEmail))
@@ -187,6 +192,18 @@ const BrandPage = () => {
                         placeholder="https://"
                         value={values.logoUrl}
                         onChange={set('logoUrl')}
+                        disabled={!canUpdate}
+                      />
+                      <Field.Error />
+                      <Field.Hint />
+                    </Field.Root>
+
+                    <Field.Root {...field('logoOnDarkUrl', 'brand.logoOnDarkUrl.hint')}>
+                      <Field.Label>{getMessage('brand.logoOnDarkUrl')}</Field.Label>
+                      <TextInput
+                        placeholder="https://"
+                        value={values.logoOnDarkUrl}
+                        onChange={set('logoOnDarkUrl')}
                         disabled={!canUpdate}
                       />
                       <Field.Error />

@@ -6,7 +6,14 @@ import { SideNavBar } from '../components/SideNavBar';
 import { useMessage } from '../hooks/useMessage';
 import { PRO_URLS, useProPromo } from '../hooks/useProPromo';
 
-const FEATURES = ['deliveryLogs', 'failover', 'triggers', 'testSend', 'partials'] as const;
+const FEATURES = [
+  'deliveryLogs',
+  'failover',
+  'triggers',
+  'designs',
+  'testSend',
+  'partials',
+] as const;
 
 /** Describes Liquid Email Templates Pro and links to its page on dovespire.com */
 const ProPage = () => {

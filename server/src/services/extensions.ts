@@ -1,8 +1,8 @@
 import type { Core } from '@strapi/strapi';
 
 import type {
-  TLibraryLayout,
-  TLibraryTemplate,
+  TLibraryDesign,
+  TLibraryEmail,
   TLiquidTemplatesExtension,
   TSendContext,
   TSendResult,
@@ -11,7 +11,7 @@ import type {
 } from '../extensions/types';
 import { PLUGIN_ID } from '../utils/constants';
 import type { TRenderLimits, TRenderOptions } from '../utils/render';
-import { DEFAULT_BRAND, tint, type TBrandService } from './brand';
+import { DEFAULT_BRAND, derivedColors, type TBrandService } from './brand';
 
 /**
  * Version of the extension API. It only goes up when something is added;
@@ -144,23 +144,25 @@ const extensions = ({ strapi }: { strapi: Core.Strapi }) => {
      * each template tagged with the extension's name as `source`.
      */
     async resolveLibrary(): Promise<{
-      templates: Array<TLibraryTemplate & { source: string }>;
-      layouts: TLibraryLayout[];
+      designs: Array<TLibraryDesign & { source: string }>;
+      emails: Array<TLibraryEmail & { source: string }>;
     }> {
-      const templates: Array<TLibraryTemplate & { source: string }> = [];
-      const layouts: TLibraryLayout[] = [];
+      const designs: Array<TLibraryDesign & { source: string }> = [];
+      const emails: Array<TLibraryEmail & { source: string }> = [];
 
       await runSafely('library', async (extension) => {
         const contribution = await extension.library?.();
         if (!contribution || typeof contribution !== 'object') return;
 
-        for (const template of contribution.templates ?? []) {
-          templates.push({ ...template, source: extension.name });
+        for (const design of contribution.designs ?? []) {
+          designs.push({ ...design, source: extension.name });
         }
-        layouts.push(...(contribution.layouts ?? []));
+        for (const email of contribution.emails ?? []) {
+          emails.push({ ...email, source: extension.name });
+        }
       });
 
-      return { templates, layouts };
+      return { designs, emails };
     },
 
     /** Brand settings, extra templates and the configured render limits, for every render */
@@ -169,8 +171,7 @@ const extensions = ({ strapi }: { strapi: Core.Strapi }) => {
 
       let brand: unknown = {
         ...DEFAULT_BRAND,
-        buttonTextColor: '#ffffff',
-        colorSoft: tint(DEFAULT_BRAND.color),
+        ...derivedColors(DEFAULT_BRAND.color),
       };
       try {
         brand = await (strapi.plugin(PLUGIN_ID).service('brand') as TBrandService).getGlobals();

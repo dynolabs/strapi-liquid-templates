@@ -17,7 +17,8 @@ const library = ({ strapi }: { strapi: Core.Strapi }) => {
 
     async preview(ctx) {
       try {
-        ctx.body = await libraryService().preview(ctx.params.id);
+        const design = typeof ctx.query?.design === 'string' ? ctx.query.design : undefined;
+        ctx.body = await libraryService().preview(ctx.params.id, design);
       } catch (error) {
         if (error instanceof errors.NotFoundError) throw error;
         throw new errors.ValidationError(
@@ -30,7 +31,7 @@ const library = ({ strapi }: { strapi: Core.Strapi }) => {
       const body = ctx.request.body ?? {};
       await validateUseLibraryBody(body);
 
-      ctx.created(await libraryService().use(ctx.params.id, body));
+      ctx.created(await libraryService().use(ctx.params.id, { ...body, design: body.design || undefined }));
     },
 
     async getBrand(ctx) {

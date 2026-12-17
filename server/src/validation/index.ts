@@ -122,6 +122,7 @@ const optionalUrl = (label: string) =>
 const brandBody = yup.object().shape({
   name: yup.string().nullable().max(100),
   logoUrl: optionalUrl('logoUrl'),
+  logoOnDarkUrl: optionalUrl('logoOnDarkUrl'),
   logoHeight: yup.number().nullable().integer().min(16).max(120),
   color: yup
     .string()
@@ -140,6 +141,7 @@ const brandBody = yup.object().shape({
 });
 
 const useLibraryBody = yup.object().shape({
+  design: yup.string().nullable().max(100),
   target: yup.string().oneOf(['custom', 'core']).nullable(),
   name: yup.string().nullable().max(255),
   referenceId: yup

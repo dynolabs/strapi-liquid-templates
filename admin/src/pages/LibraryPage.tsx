@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from 'react-query';
 import { Link as RouterLink } from 'react-router-dom';
+import styled from 'styled-components';
 
 import {
   Alert,
@@ -18,21 +19,23 @@ import {
 import { Lock } from '@strapi/icons';
 import { BackButton, Layouts, useFetchClient, useRBAC } from '@strapi/strapi/admin';
 
-import { DrawnThumbnail, LiveThumbnail } from '../components/LibraryThumbnail';
+import { DrawnThumbnail, LiveThumbnail, Swatch } from '../components/LibraryThumbnail';
 import { SideNavBar } from '../components/SideNavBar';
 import { TemplatePreviewModal } from '../components/TemplatePreviewModal';
 import { UseTemplateModal } from '../components/UseTemplateModal';
 import { useMessage } from '../hooks/useMessage';
-import { useProPromo } from '../hooks/useProPromo';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
 import {
   CATEGORY_ORDER,
   DEFAULT_BRAND_NAME,
+  DEFAULT_DESIGN,
   libraryUrl,
-  PRO_LIBRARY,
+  PRO_DESIGNS,
   type TBrand,
-  type TLibraryItem,
+  type TLibraryChoice,
+  type TLibraryDesign,
+  type TLibraryEmail,
 } from '../utils/library';
 
 const pluginUrl = (path: string) => `/plugins/${PLUGIN_ID}/${path}`;
@@ -52,107 +55,160 @@ const Card = ({ children }: { children: React.ReactNode }) => (
   </Box>
 );
 
-/** One installed library template: a live thumbnail, Use and Preview */
-const TemplateCard = ({
-  item,
+const ProBadge = () => (
+  <Box
+    position="absolute"
+    top={3}
+    right={3}
+    background="neutral800"
+    hasRadius
+    paddingLeft={2}
+    paddingRight={2}
+    paddingTop={1}
+    paddingBottom={1}
+  >
+    <Flex gap={1} alignItems="center">
+      <Lock fill="neutral0" width="1rem" height="1rem" />
+      <Typography variant="pi" fontWeight="bold" textColor="neutral0">
+        Pro
+      </Typography>
+    </Flex>
+  </Box>
+);
+
+const SwatchButton = styled.button<{ $selected: boolean }>`
+  position: relative;
+  padding: 2px;
+  border-radius: 8px;
+  border: 2px solid
+    ${({ $selected, theme }) => ($selected ? theme.colors.primary600 : 'transparent')};
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.primary600};
+    outline-offset: 1px;
+  }
+`;
+
+const LockDot = styled.span`
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: ${({ theme }) => theme.colors.neutral800};
+`;
+
+/** One email: its picture in the chosen design, the design swatches, Use and Preview */
+const EmailCard = ({
+  email,
+  design,
+  designs,
+  installed,
   canCreate,
   brandKey,
+  accent,
+  onPick,
   onUse,
   onPreview,
 }: {
-  item: TLibraryItem;
+  email: TLibraryEmail;
+  design: TLibraryDesign;
+  designs: TLibraryDesign[];
+  installed: boolean;
   canCreate: boolean;
   brandKey: string;
-  onUse: (item: TLibraryItem) => void;
+  accent: string;
+  onPick: (design: string) => void;
+  onUse: (choice: TLibraryChoice) => void;
   onPreview: (html: string) => void;
 }) => {
   const getMessage = useMessage();
   const { get } = useFetchClient();
-  const { data } = useQuery(['liquid-library-preview', item.id, brandKey], async () => {
-    const response = await get<{ html: string; subject: string }>(
-      libraryUrl(`/${item.id}/preview`)
-    );
-    return response.data;
-  });
-
-  return (
-    <Card>
-      <LiveThumbnail html={data?.html} />
-      <Flex direction="column" alignItems="stretch" gap={1} padding={4} flex="1">
-        <Flex gap={2} justifyContent="space-between" alignItems="flex-start">
-          <Typography variant="omega" fontWeight="semiBold" textColor="neutral800">
-            {item.name}
-          </Typography>
-          {item.coreTemplate && <Badge>{getMessage('library.badge.account')}</Badge>}
-        </Flex>
-        <Typography variant="pi" textColor="neutral600">
-          {item.description}
-        </Typography>
-        <Flex gap={2} paddingTop={3} marginTop="auto">
-          {canCreate && (
-            <Button size="S" onClick={() => onUse(item)}>
-              {getMessage('library.use')}
-            </Button>
-          )}
-          <Button
-            size="S"
-            variant="tertiary"
-            disabled={!data}
-            onClick={() => data && onPreview(data.html)}
-          >
-            {getMessage('library.preview')}
-          </Button>
-        </Flex>
-      </Flex>
-    </Card>
+  const { data } = useQuery(
+    ['liquid-library-preview', email.id, design.id, brandKey],
+    async () => {
+      const response = await get<{ html: string; subject: string }>(
+        libraryUrl(`/${email.id}/preview?design=${encodeURIComponent(design.id)}`)
+      );
+      return response.data;
+    },
+    { enabled: installed, keepPreviousData: true }
   );
-};
 
-/** A Pro template that isn't installed: a drawn picture and a link to the Pro page */
-const LockedCard = ({
-  name,
-  category,
-  layout,
-  accent,
-}: (typeof PRO_LIBRARY)[number] & { accent: string }) => {
-  const getMessage = useMessage();
   return (
     <Card>
       <Box position="relative">
-        <DrawnThumbnail layout={layout} accent={accent} />
-        <Box
-          position="absolute"
-          top={3}
-          right={3}
-          background="neutral800"
-          hasRadius
-          paddingLeft={2}
-          paddingRight={2}
-          paddingTop={1}
-          paddingBottom={1}
-        >
-          <Flex gap={1} alignItems="center">
-            <Lock fill="neutral0" width="1rem" height="1rem" />
-            <Typography variant="pi" fontWeight="bold" textColor="neutral0">
-              Pro
-            </Typography>
-          </Flex>
-        </Box>
+        {installed ? (
+          <LiveThumbnail html={data?.html} />
+        ) : (
+          <DrawnThumbnail design={design.id} accent={accent} />
+        )}
+        {!installed && <ProBadge />}
       </Box>
       <Flex direction="column" alignItems="stretch" gap={1} padding={4} flex="1">
-        <Typography variant="omega" fontWeight="semiBold" textColor="neutral800">
-          {name}
-        </Typography>
+        <Flex gap={2} justifyContent="space-between" alignItems="flex-start">
+          <Typography variant="omega" fontWeight="semiBold" textColor="neutral800">
+            {email.name}
+          </Typography>
+          {email.coreTemplate && <Badge>{getMessage('library.badge.account')}</Badge>}
+        </Flex>
         <Typography variant="pi" textColor="neutral600">
-          {getMessage('library.lockedDescription', {
-            category: getMessage(`library.category.${category}`),
-            layout: layout.charAt(0).toUpperCase() + layout.slice(1),
-          })}
+          {getMessage('library.inDesign', { design: design.name })} · {email.description}
         </Typography>
-        <Flex paddingTop={3} marginTop="auto">
-          <LinkButton size="S" variant="tertiary" tag={RouterLink} to={pluginUrl('get-pro')}>
-            {getMessage('library.seeInPro')}
-          </LinkButton>
+        <Flex
+          gap={1}
+          paddingTop={3}
+          wrap="wrap"
+          role="group"
+          aria-label={getMessage('library.designsOf', { name: email.name })}
+        >
+          {designs.map((option) => (
+            <SwatchButton
+              key={option.id}
+              type="button"
+              $selected={option.id === design.id}
+              aria-pressed={option.id === design.id}
+              title={option.name}
+              aria-label={option.name}
+              onClick={() => onPick(option.id)}
+            >
+              <Swatch colors={option.swatch} accent={accent} />
+              {option.source === undefined && (
+                <LockDot>
+                  <Lock fill="neutral0" width="0.6rem" height="0.6rem" />
+                </LockDot>
+              )}
+            </SwatchButton>
+          ))}
+        </Flex>
+        <Flex gap={2} paddingTop={3} marginTop="auto" wrap="wrap">
+          {installed ? (
+            <>
+              {canCreate && (
+                <Button size="S" onClick={() => onUse({ email, design })}>
+                  {getMessage('library.use')}
+                </Button>
+              )}
+              <Button
+                size="S"
+                variant="tertiary"
+                disabled={!data}
+                onClick={() => data && onPreview(data.html)}
+              >
+                {getMessage('library.preview')}
+              </Button>
+            </>
+          ) : (
+            <LinkButton size="S" variant="tertiary" tag={RouterLink} to={pluginUrl('get-pro')}>
+              {getMessage('library.getWithPro')}
+            </LinkButton>
+          )}
         </Flex>
       </Flex>
     </Card>
@@ -162,17 +218,21 @@ const LockedCard = ({
 const LibraryPage = () => {
   const getMessage = useMessage();
   const { get } = useFetchClient();
-  const { proInstalled } = useProPromo();
   const {
     allowedActions: { canCreate },
   } = useRBAC({ create: PERMISSIONS.create });
 
   const [category, setCategory] = useState('all');
-  const [using, setUsing] = useState<TLibraryItem | null>(null);
+  /** `each` shows every email in the design picked on its card */
+  const [designFilter, setDesignFilter] = useState('each');
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [using, setUsing] = useState<TLibraryChoice | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
 
   const library = useQuery(['liquid-library'], async () => {
-    const { data } = await get<{ data: TLibraryItem[] }>(libraryUrl());
+    const { data } = await get<{ data: { emails: TLibraryEmail[]; designs: TLibraryDesign[] } }>(
+      libraryUrl()
+    );
     return data.data;
   });
   const brand = useQuery(['liquid-brand'], async () => {
@@ -180,25 +240,50 @@ const LibraryPage = () => {
     return data.data;
   });
 
-  const items = library.data ?? [];
-  const locked = proInstalled
-    ? []
-    : PRO_LIBRARY.filter((pro) => !items.some((item) => item.id === pro.id));
+  const emails = library.data?.emails ?? [];
+  const installedDesigns = library.data?.designs ?? [];
+  /** Installed designs, then the Pro designs that aren't, shown locked */
+  const designs = useMemo(
+    () => [
+      ...installedDesigns,
+      ...PRO_DESIGNS.filter((pro) => !installedDesigns.some((design) => design.id === pro.id)),
+    ],
+    [installedDesigns]
+  );
+  const lockedCount = designs.length - installedDesigns.length;
+
   const categories = useMemo(() => {
-    const present = new Set([...items, ...locked].map((item) => item.category));
+    const present = new Set(emails.map((email) => email.category));
     return [
       ...CATEGORY_ORDER.filter((name) => present.has(name)),
       ...[...present].filter((name) => !CATEGORY_ORDER.includes(name)),
     ];
-  }, [items, locked]);
+  }, [emails]);
 
   const categoryLabel = (name: string) =>
     CATEGORY_ORDER.includes(name)
       ? getMessage(`library.category.${name}`)
       : name.charAt(0).toUpperCase() + name.slice(1);
-  const shown = (item: { category: string }) => category === 'all' || item.category === category;
+  const designOf = (email: TLibraryEmail) => {
+    const id = designFilter === 'each' ? (picked[email.id] ?? DEFAULT_DESIGN) : designFilter;
+    return designs.find((design) => design.id === id) ?? designs[0];
+  };
+  const isInstalled = (design: TLibraryDesign) =>
+    installedDesigns.some((installed) => installed.id === design.id);
   const brandKey = JSON.stringify(brand.data ?? {});
   const accent = brand.data?.color ?? '#3a4bd8';
+
+  const filterButton = (active: boolean, label: string, onClick: () => void, key: string) => (
+    <Button
+      key={key}
+      size="S"
+      variant={active ? 'default' : 'tertiary'}
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      {label}
+    </Button>
+  );
 
   return (
     <Main>
@@ -215,7 +300,7 @@ const LibraryPage = () => {
           }
         />
         <Layouts.Content>
-          <Flex direction="column" alignItems="stretch" gap={6}>
+          <Flex direction="column" alignItems="stretch" gap={5}>
             {brand.data?.name === DEFAULT_BRAND_NAME && (
               <Alert
                 variant="default"
@@ -232,43 +317,64 @@ const LibraryPage = () => {
             )}
 
             <Flex gap={2} wrap="wrap" role="group" aria-label={getMessage('library.filter')}>
-              {['all', ...categories].map((name) => (
-                <Button
-                  key={name}
-                  size="S"
-                  variant={category === name ? 'default' : 'tertiary'}
-                  aria-pressed={category === name}
-                  onClick={() => setCategory(name)}
-                >
-                  {name === 'all' ? getMessage('library.category.all') : categoryLabel(name)}
-                </Button>
-              ))}
+              {['all', ...categories].map((name) =>
+                filterButton(
+                  category === name,
+                  name === 'all' ? getMessage('library.category.all') : categoryLabel(name),
+                  () => setCategory(name),
+                  name
+                )
+              )}
+            </Flex>
+            <Flex gap={2} wrap="wrap" role="group" aria-label={getMessage('library.designFilter')}>
+              {filterButton(
+                designFilter === 'each',
+                getMessage('library.design.each'),
+                () => setDesignFilter('each'),
+                'each'
+              )}
+              {designs.map((design) =>
+                filterButton(
+                  designFilter === design.id,
+                  isInstalled(design) ? design.name : `${design.name} · Pro`,
+                  () => setDesignFilter(design.id),
+                  design.id
+                )
+              )}
             </Flex>
 
             {library.isLoading ? (
               <Loader />
             ) : (
               <Grid.Root gap={5}>
-                {items.filter(shown).map((item) => (
-                  <Grid.Item key={item.id} col={4} m={6} s={12} alignItems="stretch">
-                    <TemplateCard
-                      item={item}
-                      canCreate={canCreate}
-                      brandKey={brandKey}
-                      onUse={setUsing}
-                      onPreview={setPreviewHtml}
-                    />
-                  </Grid.Item>
-                ))}
-                {locked.filter(shown).map((pro) => (
-                  <Grid.Item key={pro.id} col={4} m={6} s={12} alignItems="stretch">
-                    <LockedCard {...pro} accent={accent} />
-                  </Grid.Item>
-                ))}
+                {emails
+                  .filter((email) => category === 'all' || email.category === category)
+                  .map((email) => {
+                    const design = designOf(email);
+                    return (
+                      <Grid.Item key={email.id} col={4} m={6} s={12} alignItems="stretch">
+                        <EmailCard
+                          email={email}
+                          design={design}
+                          designs={designs}
+                          installed={isInstalled(design)}
+                          canCreate={canCreate}
+                          brandKey={brandKey}
+                          accent={accent}
+                          onPick={(id) => {
+                            setPicked((current) => ({ ...current, [email.id]: id }));
+                            setDesignFilter('each');
+                          }}
+                          onUse={setUsing}
+                          onPreview={setPreviewHtml}
+                        />
+                      </Grid.Item>
+                    );
+                  })}
               </Grid.Root>
             )}
 
-            {locked.length > 0 && (
+            {lockedCount > 0 && (
               <Typography variant="pi" textColor="neutral600">
                 {getMessage('library.lockedNote')}
               </Typography>
@@ -277,7 +383,7 @@ const LibraryPage = () => {
         </Layouts.Content>
       </Layouts.Root>
 
-      <UseTemplateModal item={using} onClose={() => setUsing(null)} />
+      <UseTemplateModal choice={using} onClose={() => setUsing(null)} />
       <TemplatePreviewModal
         isOpen={previewHtml !== null}
         content={previewHtml ?? ''}

@@ -12,21 +12,24 @@ import {
 
 import { useMessage } from '../../hooks/useMessage';
 import { PLUGIN_ID } from '../../pluginId';
-import { libraryUrl, type TLibraryItem } from '../../utils/library';
+import { libraryUrl, suggestedReferenceId, type TLibraryChoice } from '../../utils/library';
 
 type TResult =
   | { type: 'custom'; id: number; referenceId: string }
   | { type: 'core'; referenceId: string };
 
 type TProps = {
-  item: TLibraryItem | null;
+  choice: TLibraryChoice | null;
   onClose: () => void;
 };
 
 const REFERENCE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Copies a library template into the user's templates, then opens the copy */
-const UseTemplateModal = ({ item, onClose }: Readonly<TProps>) => {
+const UseTemplateModal = ({ choice, onClose }: Readonly<TProps>) => {
+  const item = choice?.email ?? null;
+  const design = choice?.design ?? null;
+  const suggested = choice ? suggestedReferenceId(choice) : '';
   const getMessage = useMessage();
   const navigate = useNavigate();
   const { post } = useFetchClient();
@@ -39,14 +42,18 @@ const UseTemplateModal = ({ item, onClose }: Readonly<TProps>) => {
 
   useEffect(() => {
     setTarget(item?.coreTemplate ? 'core' : 'custom');
-    setName(item?.name ?? '');
+    setName(
+      item && design ? (design.id === 'clean' ? item.name : `${item.name} (${design.name})`) : ''
+    );
     setReferenceId('');
-  }, [item]);
+  }, [item, design]);
 
   const mutation = useMutation(
     async () => {
       const body =
-        target === 'core' ? { target } : { target, name, referenceId: referenceId || undefined };
+        target === 'core'
+          ? { target, design: design?.id }
+          : { target, design: design?.id, name, referenceId: referenceId || undefined };
       const { data } = await post<TResult>(libraryUrl(`/${item?.id}/use`), body);
       return data;
     },
@@ -79,10 +86,15 @@ const UseTemplateModal = ({ item, onClose }: Readonly<TProps>) => {
       : getMessage('core.emailTypes.confirmation');
 
   return (
-    <Modal.Root open={item !== null} onOpenChange={(open: boolean) => !open && onClose()}>
+    <Modal.Root open={choice !== null} onOpenChange={(open: boolean) => !open && onClose()}>
       <Modal.Content>
         <Modal.Header>
-          <Modal.Title>{getMessage('library.use.title', { name: item?.name ?? '' })}</Modal.Title>
+          <Modal.Title>
+            {getMessage('library.use.title', {
+              name: item?.name ?? '',
+              design: design?.name ?? '',
+            })}
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Flex direction="column" alignItems="stretch" gap={5}>
@@ -120,12 +132,12 @@ const UseTemplateModal = ({ item, onClose }: Readonly<TProps>) => {
                   name="referenceId"
                   error={referenceIdError}
                   hint={getMessage('library.use.referenceIdHint', {
-                    suggested: item?.referenceId ?? '',
+                    suggested,
                   })}
                 >
                   <Field.Label>{getMessage('input.referenceId.label')}</Field.Label>
                   <TextInput
-                    placeholder={item?.referenceId}
+                    placeholder={suggested}
                     value={referenceId}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
                       setReferenceId(event.target.value)

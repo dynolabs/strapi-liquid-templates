@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { FREE_TEMPLATES } from '../src/library/templates';
-import { buttonTextColor, tint } from '../src/services/brand';
+import type { TLibraryDesign, TLibraryTheme } from '../src/extensions/types';
+import { CLEAN_DESIGN } from '../src/library/designs';
+import { LIBRARY_EMAILS } from '../src/library/emails';
+import { buttonTextColor, derivedColors, shade, tint } from '../src/services/brand';
 import { LIQUID_BASE_TEMPLATE_UID, LIQUID_TEMPLATE_UID } from '../src/utils/constants';
 import { createStrapiMock } from './helpers';
 
@@ -45,6 +47,13 @@ describe('brand settings', () => {
     expect(buttonTextColor('#fde047')).toBe('#111827');
     expect(tint('#000000', 0.5)).toBe('#808080');
     expect(tint('#3a4bd8')).toMatch(/^#[0-9a-f]{6}$/);
+    expect(shade('#0b1020')).toBe('#0b1020');
+    expect(Object.keys(derivedColors('#3a4bd8'))).toEqual([
+      'buttonTextColor',
+      'colorSoft',
+      'colorLight',
+      'colorDark',
+    ]);
   });
 
   it('is available to every template as BRAND, and the data wins over it', async () => {
@@ -76,63 +85,135 @@ describe('brand settings', () => {
   });
 });
 
+const STUB_LAYOUT =
+  '<html>{% block preheader %}{% endblock %}<header>{% block hero %}{% endblock %}</header><main>{% block content %}{% endblock %}</main><footer>{% block footer_note %}{% endblock %} {{ BRAND.name }}</footer></html>';
+
+/** Test designs that between them use every variant the renderer has */
+const variant = (id: string, theme: Partial<TLibraryTheme>): TLibraryDesign => ({
+  id,
+  name: id,
+  description: id,
+  referenceId: `library-${id}`,
+  layoutHtml: STUB_LAYOUT,
+  swatch: ['#000000', 'brand'],
+  theme: { ...CLEAN_DESIGN.theme, ...theme },
+});
+const VARIANTS = [
+  variant('band', {
+    hero: { text: '#ffffff', body: '#cbd5e1', label: '{{ BRAND.colorLight }}' },
+    steps: 'solid',
+    details: 'lines',
+  }),
+  variant('tiles', { label: 'pill', steps: 'tiles', details: 'tiles' }),
+  variant('pop', {
+    label: 'pill',
+    steps: 'tiles',
+    details: 'grid',
+    tints: ['#ffe58f', '#b8f0d4'],
+    box: { radius: 14, border: '2px solid #111111', shadow: '4px 4px 0 #111111' },
+  }),
+  variant('serif', {
+    serif: true,
+    headingFont: 'Georgia, serif',
+    label: 'italic',
+    steps: 'roman',
+    details: 'ledger',
+  }),
+  variant('dark', { dark: true, label: 'code', steps: 'cards', details: 'rows', mono: true }),
+];
+
 describe('template library', () => {
-  it('renders every free template with its sample data, with no Liquid left over', async () => {
+  it('renders every email in Clean and in every block variant, with no Liquid left over', async () => {
     const { service } = createStrapiMock({ coreTemplates: coreTemplates() });
+    service('extensions').register({ name: 'variants', library: () => ({ designs: VARIANTS }) });
     await service('brand').set({ name: 'Acme', color: '#3a4bd8', websiteUrl: 'https://acme.test' });
 
-    for (const template of FREE_TEMPLATES) {
-      const { subject, html } = await service('library').preview(template.id);
-      expect(subject.length, template.id).toBeGreaterThan(0);
-      expect(html, template.id).toContain('Acme');
-      expect(html, template.id).toContain('acme.test');
-      expect(html, template.id).not.toMatch(/{{|{%|undefined/);
+    for (const design of ['clean', ...VARIANTS.map((d) => d.id)]) {
+      for (const email of LIBRARY_EMAILS) {
+        const label = `${email.id} in ${design}`;
+        const { subject, html } = await service('library').preview(email.id, design);
+        expect(subject.length, label).toBeGreaterThan(0);
+        expect(html, label).toContain('Acme');
+        expect(html, label).not.toMatch(/{{|{%|undefined|\[object Object\]/);
+        // A second style attribute on one tag is ignored by email apps
+        expect(html, label).not.toMatch(/<[^>]*\sstyle="[^"]*"[^>]*\sstyle="/);
+      }
     }
   });
 
-  it('lists the free templates and the ones extensions add', async () => {
+  it('has 18 emails with unique ids, all with sample data', () => {
+    const ids = LIBRARY_EMAILS.map((email) => email.id);
+    expect(ids).toHaveLength(18);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const email of LIBRARY_EMAILS)
+      expect(Object.keys(email.sampleData).length).toBeGreaterThan(0);
+  });
+
+  it('hides blocks whose condition is false', async () => {
+    const { service } = createStrapiMock();
+    const { html } = await service('library').preview('sign-in-code');
+    expect(html).toContain('Sign in with a link');
+
+    const email = LIBRARY_EMAILS.find((e) => e.id === 'sign-in-code')!;
+    service('extensions').register({
+      name: 'no-link',
+      library: () => ({
+        emails: [{ ...email, id: 'code-only', sampleData: { ...email.sampleData, signInUrl: '' } }],
+      }),
+    });
+    expect((await service('library').preview('code-only')).html).not.toContain(
+      'Sign in with a link'
+    );
+  });
+
+  it('lists the designs and emails, the free ones first, and skips broken or repeated ones', async () => {
     const { service } = createStrapiMock();
     service('extensions').register({
       name: 'pro',
       library: () => ({
-        layouts: [
-          {
-            id: 'bold',
-            name: 'Bold',
-            referenceId: 'library-bold',
-            bodyHtml: '{% block content %}{% endblock %}',
-          },
+        designs: [
+          VARIANTS[0],
+          { ...CLEAN_DESIGN, name: 'Not a replacement' },
+          { id: 'broken' } as any,
         ],
-        templates: [
-          { ...FREE_TEMPLATES[0], id: 'order', name: 'Order', layout: 'bold' },
-          { ...FREE_TEMPLATES[0], name: 'Not a replacement' },
-          { ...FREE_TEMPLATES[0], id: 'orphan', layout: 'missing' },
+        emails: [
+          { ...LIBRARY_EMAILS[0], id: 'extra', name: 'Extra' },
+          { ...LIBRARY_EMAILS[0], name: 'Nope' },
         ],
       }),
     });
 
-    const list = await service('library').list();
-    expect(list.map((item: any) => item.id)).toEqual([...FREE_TEMPLATES.map((t) => t.id), 'order']);
-    expect(list.find((item: any) => item.id === 'order')).toMatchObject({
-      source: 'pro',
-      layoutName: 'Bold',
-    });
-    expect(list[0]).not.toHaveProperty('bodyHtml');
+    const { designs, emails } = await service('library').list();
+    expect(designs.map((d: any) => d.id)).toEqual(['clean', 'band']);
+    expect(designs[0]).toMatchObject({ name: 'Clean', source: 'liquid-templates' });
+    expect(designs[1]).toMatchObject({ source: 'pro' });
+    expect(designs[0]).not.toHaveProperty('layoutHtml');
+    expect(emails.map((e: any) => e.id)).toEqual([...LIBRARY_EMAILS.map((e) => e.id), 'extra']);
+    expect(emails[0]).not.toHaveProperty('blocks');
+
+    await expect(service('library').preview('welcome', 'missing')).rejects.toThrow(
+      'design not found'
+    );
+    await expect(service('library').preview('missing')).rejects.toThrow('email not found');
   });
 
-  it('adds a custom template with its layout as a base template, once', async () => {
+  it('adds a custom template with its design as a base template, once per design', async () => {
     const mock = createStrapiMock();
+    mock.service('extensions').register({ name: 'pro', library: () => ({ designs: VARIANTS }) });
     const library = mock.service('library');
 
     const first = await library.use('welcome');
     const second = await library.use('welcome', { name: 'Welcome again' });
+    const banded = await library.use('welcome', { design: 'band' });
 
     expect(first).toMatchObject({ type: 'custom', referenceId: 'welcome' });
     expect(second).toMatchObject({ type: 'custom', referenceId: 'welcome-2' });
+    expect(banded).toMatchObject({ type: 'custom', referenceId: 'welcome-band' });
 
     const bases = mock.strapi.db.query(LIQUID_BASE_TEMPLATE_UID);
     const base = await bases.findOne({ where: { referenceId: 'library-clean' } });
     expect(base).toBeTruthy();
+    expect(await bases.findOne({ where: { referenceId: 'library-band' } })).toBeTruthy();
 
     const copy = await mock.strapi.db
       .query(LIQUID_TEMPLATE_UID)
@@ -141,7 +222,13 @@ describe('template library', () => {
       name: 'Welcome again',
       baseTemplate: expect.objectContaining({ id: base.id }),
     });
+    expect(copy.bodyHtml).toContain('{% block hero %}');
     expect(JSON.parse(copy.sampleData).user.firstName).toBe('Alex');
+
+    const bandCopy = await mock.strapi.db
+      .query(LIQUID_TEMPLATE_UID)
+      .findOne({ where: { referenceId: 'welcome-band' } });
+    expect(bandCopy.name).toBe('Welcome (band)');
 
     await expect(library.use('welcome', { referenceId: 'welcome' })).rejects.toThrow(
       'already exists'

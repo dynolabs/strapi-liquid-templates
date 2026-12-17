@@ -1,1 +1,1 @@
-export { DrawnThumbnail, LiveThumbnail } from './LibraryThumbnail';
+export { DrawnThumbnail, LiveThumbnail, Swatch } from './LibraryThumbnail';
